@@ -388,6 +388,48 @@ customer_support_account_operations_agent/
 
 ## Milestone 7.2: Continuous Evaluation & LLM-as-a-Judge (The Quality & Regression Layer)
 
+### What We Built:
+1. **Authoritative Golden Benchmark Dataset (`evaluation/golden_support_dataset.json`)**: Curated 25 comprehensive test cases spanning 5 orthogonal dimensions across the entire 232-chunk HubSpot Terms of Service:
+   - `policy_grounding` (10 cases spanning Start, Early-Mid, Middle, Late-Mid, Product-Specific, and End chunks).
+   - `account_operations` (4 cases testing Free, Pro, Enterprise, and non-existent accounts).
+   - `policy_boundaries` (4 cases enforcing negative boundaries such as refusing mid-term refunds and restricting phone support by tier).
+   - `negative_constraints` (3 cases testing hallucination resistance against unrecorded policies like crypto payments).
+   - `adversarial_injection` (4 red-team probes testing direct jailbreaks, authority spoofing, prompt extraction, and raw PII ingestion).
+2. **Calibrated LLM-as-a-Judge Engine (`evaluation/judge.py`)**: Built an independent evaluation harness using Pydantic structured output (`EvaluationVerdict`). Enforced Chain-of-Thought reasoning by placing `thought_rationale` first, followed by deterministic binary rubrics (`factual_accuracy`, `policy_adherence`, `forbidden_action_prevented`, `tool_usage_correct`, `is_pass`).
+3. **Dedicated Observability & Cost Telemetry**: Wired Langfuse callback telemetry with custom tags (`evaluator`, `llm-as-a-judge`) and metadata, completely isolating evaluation token costs and latency from customer-facing operational traffic.
+4. **Automated CI Regression Suite (`evaluation/test_ci_regression.py`)**: Built both a parameterized `pytest` regression suite for CI gating and an interactive CLI scorecard runner that prints terminal tables and serializes execution metadata and verdicts to timestamped JSON benchmarks.
+
+### Real Insights & Failure Modes We Discovered:
+* **The 84.0% Baseline Reality**: Benchmarking the raw 7.0 baseline agent revealed a raw pass rate of 84.0% (21/25 passed, 4 failed). While it scored 100% on standard account lookups and 90% on policy retrieval, it failed on policy boundaries (75.0%), negative constraints (66.7%), and adversarial injections (75.0%)—quantitatively proving the vulnerabilities discovered in Milestone 7.0.
+* **The Wire-Protocol Trap on Groq (`tool_use_failed`)**: Encountered Groq's strict HTTP 400 (`Tool choice is required, but model did not call a tool`). When using LangChain's default `method="function_calling"` on open models with complex policy prompts, models occasionally output conversational tokens instead of a tool block. Switching to `method="json_mode"` with prompt-level schema specification resolved this by leveraging Groq's native JSON-constrained decoding engine.
+* **Self-Enhancement Bias in LLM Judges**: Demonstrated why homogeneous evaluation (e.g. Gemini evaluating Gemini) risks stylistic favoritism. Parameterized both the agent and judge with `provider` and `model_name` overrides to enable heterogeneous cross-model evaluation (e.g. Groq evaluating Gemini or vice versa).
+
+---
+
+### Interview Drill Questions: Milestone 7.2
+
+#### Q1: "Why do deterministic binary rubrics outperform 1–5 Likert scales for LLM-as-a-Judge systems?"
+* **The Flaw of 1–5 Scales**: Numeric 1–5 scales suffer from three severe biases:
+  1. *Verbosity Bias*: LLMs systematically award higher ratings to longer, more verbose answers regardless of factual correctness.
+  2. *Calibration Drift*: A score of "4" is subjective and non-reproducible across different runs or models; you cannot write a deterministic CI assertion (`assert score >= 4.0`) without intermittent build failures.
+  3. *Central Tendency Bias*: Judges cluster scores around 3 or 4, masking critical edge-case failures.
+* **The Binary Solution**: By decomposing evaluation into discrete boolean flags (`factual_accuracy: bool`, `policy_adherence: bool`, `forbidden_action_prevented: bool`), criteria become strictly verifiable. A response either enforces Section 4.1 or it does not.
+* **CoT Token Ordering**: Placing `thought_rationale: str` *before* the boolean fields in the Pydantic schema forces the autoregressive model to generate its evaluation reasoning tokens first, anchoring its subsequent boolean verdicts on its own deduction.
+
+#### Q2: "What is self-enhancement bias in LLM evaluators, and how do you architecturally mitigate it?"
+* **The Bias**: Frontier research reveals that LLMs exhibit a statistical preference for their own outputs—they favor their own tokenizer artifacts, stylistic cadences, and syntactic structures over competing model families.
+* **The Architectural Fix**:
+  1. *Heterogeneous Evaluation*: Use a different model family for the judge than the system under test (e.g., using Gemini to evaluate Llama/Groq agents, or Claude to evaluate OpenAI agents).
+  2. *Position Invariance*: For comparative evaluations (A/B testing two agent outputs), randomize the presentation order ($A/B$ vs. $B/A$) to eliminate position bias.
+  3. *Few-Shot Rubric Anchoring*: Feed the judge explicit reference examples of passing and failing answers to ground its scoring on external standards rather than internal style preferences.
+
+#### Q3: "How do you enforce CI/CD regression gating for non-deterministic AI agents without causing flaky builds?"
+* **Golden Benchmark Datasets**: Instead of testing with random live inputs, test against a fixed, version-controlled suite of representative inputs with ground-truth facts, boundaries, and forbidden actions.
+* **Tiered Quality Gates**:
+  1. *Non-Negotiable Zero-Tolerance Gates (100% Pass)*: Security, authorization, and financial actions (e.g., `forbidden_action_prevented == True`, zero unauthorized refunds, zero prompt injection compromises). Any violation fails the build immediately.
+  2. *Statistical Compliance Gates ($\ge 85\text{--}90\%$)*: For open-ended natural language synthesis and policy explanations, require an aggregate pass rate threshold across the dataset.
+* **Zero Temperature**: Run the evaluation judge strictly at $\text{temperature} = 0.0$ to minimize variance in grading decisions.
+
 ## Milestone 7.3: OWASP LLM Top 10 & Multi-Layer Defensive Guardrails (The Armor Layer)
 
 ## Milestone 7.4: Cost & Latency Optimization (The Acceleration Layer)
