@@ -432,6 +432,23 @@ customer_support_account_operations_agent/
 
 ## Milestone 7.3: OWASP LLM Top 10 & Multi-Layer Defensive Guardrails (The Armor Layer)
 
+### Component 1: Production PII Anonymization & Data Loss Prevention (Microsoft Presidio)
+
+#### What We Built:
+We integrated Microsoft Presidio (`presidio-analyzer`, `presidio-anonymizer`, and local spaCy NLP) to build an enterprise-grade **Reversible PII Masker (`security/pii_masker.py`)**. The masker intercepts raw user input locally before any prompt crosses the network to external LLMs, replacing sensitive entities (`PERSON`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, `CREDIT_CARD`, and custom `API_KEY`) with session placeholders (`[PERSON_1]`, `[CREDIT_CARD_1]`). At the exit boundary, non-sensitive tokens are de-anonymized for the user while credentials remain masked (`****-****-****-4242`, `sk_live_...9284`). Using `time.perf_counter()`, we verified steady-state warm latency runs under **8–10 ms** in-process.
+
+#### Real Insights & Production Realities:
+* **The Chicken-and-Egg DLP Paradox (OWASP LLM06)**: You can never send raw prompts to an LLM to check if they contain PII. The moment unencrypted customer data crosses the wire to a cloud LLM API, it is already leaked in transit and logged on third-party servers, violating PCI-DSS and GDPR. PII detection must execute 100% locally in-process with sub-millisecond latency.
+* **Why Naive Regex Fails (Luhn & Phone Metadata)**: A naive regex flags any 16 digits as a credit card (causing false positives on order tracking numbers). Presidio evaluates the **Luhn algorithm ($mod\ 10$) checksum**; arbitrary numbers like `4532-8812-9930-1049` are mathematically rejected because their checksum fails, while valid cards like `4242-4242-4242-4242` are caught. Similarly, Google's `phonenumbers` engine rejects impossible NANP area/exchange codes (like `555-019`).
+
+---
+
+### Interview Drill Questions: Milestone 7.3 (PII & DLP)
+
+#### Q1: "Why can't you use an LLM API to detect and sanitize PII, and why does naive regex fail in production DLP?"
+* **The Wire-Protocol Trap**: An LLM API is an external HTTP endpoint. The moment raw unencrypted PII is packaged into the request payload, it has crossed your security perimeter, entered external network transit, and landed in the provider's inference memory and server logs—a direct violation of PCI-DSS requirement 3 and GDPR Article 32.
+* **The Dual Regex Flaw**: Naive regex suffers from *false positives* (blocking 16-digit order or tracking numbers as credit cards) and *false negatives* (missing international phone number formats or human names). Production DLP engines like Microsoft Presidio combine pattern recognizers with mathematical checksums (the Luhn algorithm), proximity context word boosting (`"card"`, `"expiry"` vs `"tracking"`), and local lightweight NLP models (`spaCy`) running entirely in RAM.
+
 ## Milestone 7.4: Cost & Latency Optimization (The Acceleration Layer)
 
 ## Milestone 7.5: Production-Hardened Capstone Deliverable
