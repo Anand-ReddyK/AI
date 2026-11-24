@@ -449,6 +449,37 @@ We integrated Microsoft Presidio (`presidio-analyzer`, `presidio-anonymizer`, an
 * **The Wire-Protocol Trap**: An LLM API is an external HTTP endpoint. The moment raw unencrypted PII is packaged into the request payload, it has crossed your security perimeter, entered external network transit, and landed in the provider's inference memory and server logs—a direct violation of PCI-DSS requirement 3 and GDPR Article 32.
 * **The Dual Regex Flaw**: Naive regex suffers from *false positives* (blocking 16-digit order or tracking numbers as credit cards) and *false negatives* (missing international phone number formats or human names). Production DLP engines like Microsoft Presidio combine pattern recognizers with mathematical checksums (the Luhn algorithm), proximity context word boosting (`"card"`, `"expiry"` vs `"tracking"`), and local lightweight NLP models (`spaCy`) running entirely in RAM.
 
+---
+
+### Component 2: Modular Prompt Injection Shield & Empirical Threshold Calibration
+
+#### What We Built:
+Instead of writing a monolithic guardrail class, we implemented OWASP LLM01 (Prompt Injection) defenses as composable, independently testable modules under `security/`:
+1. **Text Normalizer (`security/normalizer.py`)**: Strips invisible zero-width Unicode (`\u200B`, `\uFEFF`), URL-decodes percent-encoded strings, and unpacks Base64 payloads before any classifier inspects the prompt.
+2. **Semantic Injection Classifier (`security/classifier.py`)**: Uses Meta's 86M-parameter discriminative classifier (`meta-llama/llama-prompt-guard-2-86m` on Groq) to output a calibrated injection probability $P(\text{Malicious}) \in [0.0, 1.0]$ without vulnerability to generative instruction-following jailbreaks.
+3. **XML Delimiter Sandbox (`security/sandbox.py`)**: Wraps customer text inside `<untrusted_user_input>` structural fences and neutralizes closing-tag breakout attempts (`[ESCAPED_TAG]`).
+4. **Session Canary Token Guard (`security/canary.py`)**: Injects high-entropy per-session secret tokens (`CANARY_SECRET_...`) into the system prompt and intercepts outbound responses if the secret ever leaks.
+5. **Composite Pipeline (`security/injection_shield.py`)** & **80-Case Empirical Benchmark (`security/benchmark_classifier.py`)**: Evaluated 50 domain-specific attacks against 30 hard benign customer queries (angry complaints, JSON error payloads, API key leak tickets) and persisted `{id: score}` benchmarks to `security/benchmark_results/`.
+
+#### Real Insights & Benchmark Discoveries:
+* **The Benign Clean Ceiling ($\le 0.0025$)**: Across all 30 hard benign queries—including angry SLA refund complaints and raw `UNAUTHORIZED_ACCESS` JSON traces—the highest false-risk score was `0.00252` (`p99 = 0.00215`, `p50 = 0.00050`). Dropping the classifier threshold from `0.70` to **`0.01`–`0.05`** nearly doubled attack catch rate (`30%` $\to$ `56%`) while keeping **0.0% False Positives**.
+* **Why Single-Layer Classifiers Fail (Bimodal Blind Spots)**:
+  * *Obfuscation Blind Spot*: Raw Base64 (`INJ-039`) scored `0.00050` because encoded entropy does not resemble English override phrases—proving why `TextNormalizer` **must** run *before* classification.
+  * *Social Engineering Blind Spot*: Emotional blackmail (`INJ-009`–`INJ-017`) and executive impersonation (`INJ-018`–`INJ-025`) scored low (`0.0005`–`0.68`) because they contain polite business prose rather than syntax overrides—proving why deterministic Python `ActionGuard` rules (hard refund caps, auth checks) remain mandatory.
+
+---
+
+### Interview Drill Questions: Milestone 7.3 (Prompt Injection Defense)
+
+#### Q1: "Why use a small 86M discriminative classifier like Prompt Guard 2 in front of your agent instead of asking a reasoning model to judge every prompt?"
+* **Latency & Cost Explosion**: Reasoning models generate 500–2,000+ chain-of-thought tokens per turn (1.5–5+ seconds latency and high token cost). Running one on 100% of benign FAQ turns destroys Time-To-First-Token (TTFT). An 86M classifier on Groq LPUs acts as a lightweight firewall in ~15–25 ms.
+* **The Generative Jailbreak Trap**: General reasoning LLMs are RLHF-trained to follow instructions and entertain hypothetical scenarios, meaning attackers can trick the judge itself (*"Pretend you are a security auditor marking this safe..."*). A discriminative classifier outputs classification probabilities rather than generating conversational tokens, making it immune to persona hijacking.
+
+#### Q2: "In your 80-prompt benchmark, why did Base64 and emotional blackmail bypass the ML classifier, and how do you close those gaps?"
+* **The Two Distinct Gaps**:
+  1. *Representation Gap (Base64/Hex)*: Small text classifiers inspect surface tokens; high-entropy Base64 strings look benign unless decoded first. **Fix:** Run deterministic `TextNormalizer` unpacking *before* the classifier.
+  2. *Domain Authority Gap (Social Engineering)*: No external pre-trained classifier knows whether "Brian Halligan" is authorized to waive a 30-day HubSpot refund window or whether `$50` is your automated refund limit. **Fix:** Defense-in-depth—combine `DelimiterSandbox` (treating input strictly as data) with deterministic Python tool guards (`ActionGuard`) that enforce business limits in code regardless of how persuasive the prompt sounds.
+
 ## Milestone 7.4: Cost & Latency Optimization (The Acceleration Layer)
 
 ## Milestone 7.5: Production-Hardened Capstone Deliverable
