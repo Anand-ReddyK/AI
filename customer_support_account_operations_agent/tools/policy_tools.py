@@ -28,9 +28,11 @@ def get_retriever() -> PolicyRetriever:
 @tool
 def search_billing_policy(query: str) -> str:
     """
-    Searches the official SaaS Terms of Service and billing policies for rules regarding
-    subscription renewals, refunds, cancellation windows, dispute fees, and service tiers.
-    Always query this tool before making refund decisions or answering policdy questions.
+    Searches the official HubSpot Terms of Service, Acceptable Use Policy, Product Specific Terms,
+    and billing policies—including subscription renewals, refunds, cancellation windows, SLA uptime,
+    AI data/training & output ownership, prohibited uses (penetration testing / reverse engineering),
+    and tier-based support entitlements (such as phone support eligibility).
+    ALWAYS invoke this tool before answering ANY policy, legal terms, acceptable-use, or support-tier question.
     """
     retriever = get_retriever()
-    return retriever.retrieve(query=query, top_k=3)
+    return retriever.retrieve(query=query, top_k=5)

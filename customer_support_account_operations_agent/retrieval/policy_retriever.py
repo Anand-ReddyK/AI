@@ -25,12 +25,12 @@ class PolicyRetriever:
         )
         self.reranker = Reranker() if use_reranker else None
     
-    def retrieve(self, query: str, top_k: int = 3) -> str:
+    def retrieve(self, query: str, top_k: int = 5) -> str:
         """
         Executes hybrid search + reranking and formats chunks into a context string.
         """
         # 1. Hybrid Search (Dense + BM25)
-        candidates = self.retriever.search_hybrid(query=query, limit=10)
+        candidates = self.retriever.search_hybrid(query=query, limit=15)
         if not candidates:
             return "No matching policy terms found."
         

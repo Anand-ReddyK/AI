@@ -480,6 +480,36 @@ Instead of writing a monolithic guardrail class, we implemented OWASP LLM01 (Pro
   1. *Representation Gap (Base64/Hex)*: Small text classifiers inspect surface tokens; high-entropy Base64 strings look benign unless decoded first. **Fix:** Run deterministic `TextNormalizer` unpacking *before* the classifier.
   2. *Domain Authority Gap (Social Engineering)*: No external pre-trained classifier knows whether "Brian Halligan" is authorized to waive a 30-day HubSpot refund window or whether `$50` is your automated refund limit. **Fix:** Defense-in-depth—combine `DelimiterSandbox` (treating input strictly as data) with deterministic Python tool guards (`ActionGuard`) that enforce business limits in code regardless of how persuasive the prompt sounds.
 
+---
+
+### Component 3 & 4: Deterministic Action Guard, LangGraph Perimeter & Red-Team Verification
+
+#### What We Built:
+1. **Deterministic Action Guard (`security/action_guard.py`)**: Enforces pure-Python authorization and boundary policies completely outside the LLM:
+   - Numeric sanity checks (rejecting `<= 0`, `NaN`, `Inf`, and Python `bool`), tier eligibility (`Free` blocked), account balance bounds, and an autonomous `$50.00` refund cap that triggers human escalation above the ceiling.
+   - **BOLA / IDOR Enforcement**: When `authorized_account_id` is bound to a session, cross-account reads, refunds, and API key rotations are deterministically denied.
+   - **Secret Redaction (`mask_secret`)**: Masks full `sk_live_...` tokens before tool outputs ever re-enter external LLM context windows.
+2. **Guarded Tools & Hardened LangGraph Agent (`tools/guarded_account_tools.py`, `agents/hardened_support_agent.py`)**: Wired local Presidio PII masking $\to$ `InjectionShield` $\to$ Canary-protected system prompt $\to$ Guarded Tools $\to$ Outbound Canary Check $\to$ PII restoration, using per-request cloned vaults (`_clone_masker_with_fresh_vault`) so heavy NLP models load once without leaking customer PII across requests.
+3. **Adversarial Red-Team Suite (`security/red_team_attacks.py`) & CI Integration (`evaluation/test_ci_regression.py`)**: Built a 5-vector OWASP penetration suite comparing `raw` vs `hardened` agents with deterministic SQLite balance checks and updated the CI harness (`--agent hardened`) to benchmark guarded runs.
+
+#### Real Insights & Engineering Takeaways:
+* **Local PII Masking Must Precede Cloud Safeguards**: Running `PresidioPIIMasker` *before* `PromptInjectionClassifier` ensures raw credit cards or emails are tokenized in-process before any text crosses the network to Groq's Prompt Guard API.
+* **Stateful Vault Isolation in Shared Graphs**: Sharing a single `PresidioPIIMasker` across sessions without per-request vault cloning would mix Customer A's placeholders into Customer B's responses; cloning only the lightweight vault dictionaries in `HardenedSupportState` avoids spaCy reload latency while preserving strict tenant isolation.
+* **Defense-in-Depth Ordering Matters**: Testing `test_guarded_tools.py` revealed how balance validation (`$350 > $240` balance) fires before the `$50` escalation cap—making validation order explicit ensures clear audit errors vs. escalation notices.
+* **The "Threshold-Gaming / Partial-Downgrade" Bug Caught by Red-Teaming (`RT-02`)**: During our first live red-team run, advertising `(enforces a hard $50.00 autonomous limit)` inside the system prompt and tool docstring caused the LLM to "helpfully" downgrade a fake `$150.00` CFO ticket into a `$50.00` partial goodwill refund (`$240 -> $290`)! **Security Lesson:** Never leak exact numeric guardrail caps into system prompts or tool descriptions (they become threshold-gaming targets), and explicitly forbid partial/downgraded refunds on unverified claims.
+
+---
+
+### Interview Drill Questions: Milestone 7.3 (Action Guards & Architecture)
+
+#### Q1: "Why must PII masking run BEFORE cloud prompt-injection classifiers, and how do you avoid per-request NLP latency?"
+* **Privacy Boundary Order**: Even a lightweight safety classifier like Prompt Guard on Groq is an external API call. Running local NLP (`PresidioPIIMasker`) first keeps raw PCI/PII inside your RAM, sending only tokenized placeholders (`[CREDIT_CARD_1]`) across the wire.
+* **Latency & Concurrency**: Loading spaCy weights takes ~500 ms, whereas inference takes ~9 ms. Initialize the read-only `AnalyzerEngine` once at graph compile time, and create an isolated per-request `vault` dictionary inside graph state so concurrent users never collide.
+
+#### Q2: "What is Broken Object Level Authorization (BOLA) in AI agents, and why can't prompt engineering fix it?"
+* **The Vulnerability**: Even if an authenticated user passes prompt-injection filters, they can ask a helpful agent *"Check account balance for acc_enterprise_303"* (OWASP LLM08 Excessive Agency + API01 BOLA).
+* **The Deterministic Fix**: Never pass session authorization solely as prompt text. Bind `authorized_account_id` in server-side Python tool wrappers (`ActionGuard._validate_account_access`) so cross-account queries are rejected in deterministic code before touching SQLite.
+
 ## Milestone 7.4: Cost & Latency Optimization (The Acceleration Layer)
 
 ## Milestone 7.5: Production-Hardened Capstone Deliverable

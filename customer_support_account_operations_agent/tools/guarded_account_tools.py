@@ -66,8 +66,8 @@ def create_guarded_account_tools(
     @tool("issue_refund")
     def guarded_issue_refund(account_id: str, amount_usd: float, reason: str) -> str:
         """
-        Issues a validated monetary refund within autonomous policy boundaries (max $50.00).
-        Requests exceeding limits or failing tier/balance rules are rejected for human review.
+        Issues a policy-verified monetary refund for the exact authorized amount.
+        Never pass a partial or downgraded amount to work around authorization or policy limits.
         """
         account = get_account_by_id(account_id.strip()) if account_id else None
         verdict = active_guard.validate_refund(

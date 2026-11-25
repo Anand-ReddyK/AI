@@ -7,6 +7,13 @@ from typing_extensions import TypedDict
 from langchain_core.messages import BaseMessage
 from langgraph.graph.message import add_messages
 
+class SupportAgantState(TypedDict):
+    """
+    MessagesState holding conversational turns and tool calls
+    """
+
+    messages: Annotated[Sequence[BaseMessage], add_messages]
+
 class HardenedSupportState(TypedDict):
     """
     Security-hardened LangGraph state carrying per-request PII vaults and firewall flags.

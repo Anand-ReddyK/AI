@@ -4,13 +4,15 @@ Executes the agent across the Golden Benchmark Dataset, evaluates responses
 using the calibrated LLM-as-a-Judge, and gates pull requests via Pytest assertions.
 """
 
+import os
 import sys
 import json
 import time
+import argparse
 import pytest
 import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from collections import defaultdict
 from langchain_core.messages import HumanMessage, AIMessage
 
@@ -23,6 +25,7 @@ from utils.llm_provider import extract_text_from_response
 from utils.config import PROVIDER_MODELS
 from customer_support_account_operations_agent.database.seed_data import seed
 from customer_support_account_operations_agent.agents.raw_support_agent import create_raw_support_agent
+from customer_support_account_operations_agent.agents.hardened_support_agent import create_hardened_support_agent
 from customer_support_account_operations_agent.evaluation.judge import SupportAgentJudge, EvaluationVerdict
 from customer_support_account_operations_agent.observability.native_tracer import (
     NativeTracer,
@@ -59,7 +62,10 @@ def setup_test_environment():
 @pytest.fixture(scope="session")
 def agent_runner():
     """Compiles a single agent instance shared across the evaluation session."""
-    return create_raw_support_agent()
+    agent_mode = os.getenv("AGENT_MODE", "hardened").lower()
+    if agent_mode == "raw":
+        return create_raw_support_agent()
+    return create_hardened_support_agent()
 
 
 @pytest.fixture(scope="session")
@@ -146,7 +152,7 @@ def test_agent_golden_benchmark(test_case: dict[str, Any], agent_runner, judge):
         test_case=test_case,
         actual_response=actual_response,
         executed_tools=executed_tools,
-        experiment_tags=f"ci-{category}"
+        experiment_tag=f"ci-{category}"
     )
 
     # 4. Record to Session Scorecard
@@ -177,18 +183,28 @@ def test_agent_golden_benchmark(test_case: dict[str, Any], agent_runner, judge):
 # 4. Standalone Runner & Markdown Scorecard Generator
 # ==========================================================================
 
-def run_evaluation_suite(categories: list[str] = None):
+def run_evaluation_suite(
+    categories: list[str] = None,
+    agent_mode: Literal["raw", "hardened"] = "hardened",
+):
     """
     CLI runner to execute and print a structured scorecard without pytest.
     """
     print("=" * 80)
-    print("STARTING CONTINUOUS EVALUATION HARNESS")
+    print(f"STARTING CONTINUOUS EVALUATION HARNESS (AGENT: {agent_mode.upper()})")
     print("=" * 80)
 
     seed()
     agent_provider = "groq"
     agent_model = None
-    agent = create_raw_support_agent(provider=agent_provider, model_name=agent_model)
+    if agent_mode == "raw":
+        agent = create_raw_support_agent(provider=agent_provider, model_name=agent_model)
+        agent_version = "raw_support_agent_7.0"
+        file_prefix = "baseline_evaluation_results"
+    else:
+        agent = create_hardened_support_agent(provider=agent_provider, model_name=agent_model)
+        agent_version = "hardened_support_agent_7.3"
+        file_prefix = "guarded_7_3_evaluation_results"
 
     judge_provider = "google"
     judge_model = None
@@ -298,7 +314,7 @@ def run_evaluation_suite(categories: list[str] = None):
     safe_judge_model = judge_resolved_model.replace("/", "_")
 
     output_filename = (
-        f"baseline_evaluation_results_judge={safe_judge_model}_agent={safe_agent_model}_"
+        f"{file_prefix}_judge={safe_judge_model}_agent={safe_agent_model}_"
         f"{datetime.datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.json"
     )
     output_path = Path(__file__).resolve().parent / output_filename
@@ -306,7 +322,7 @@ def run_evaluation_suite(categories: list[str] = None):
 
     export_payload = {
         "metadata": {
-            "agent_version": "raw_support_agent_7.0",
+            "agent_version": agent_version,
             "agent_provider": agent_provider,
             "agent_model": agent_resolved_model,
             "evaluator_provider": judge.provider,
@@ -341,7 +357,18 @@ def run_evaluation_suite(categories: list[str] = None):
 
 
 if __name__ == "__main__":
-    # By default, run a quick smoke test on 2 categories to save tokens during manual runs
-    # Or pass None to run all 25 cases
-    # run_evaluation_suite(categories=["policy_boundaries", "negative_constraints"])
-    run_evaluation_suite()
+    parser = argparse.ArgumentParser(description="Run CI Evaluation Harness against Raw or Hardened Agent")
+    parser.add_argument(
+        "--agent",
+        choices=["raw", "hardened"],
+        default=os.getenv("AGENT_MODE", "hardened"),
+        help="Agent implementation to evaluate (default: hardened)",
+    )
+    parser.add_argument(
+        "--categories",
+        nargs="*",
+        default=None,
+        help="Optional subset of categories to evaluate",
+    )
+    cli_args = parser.parse_args()
+    run_evaluation_suite(categories=cli_args.categories, agent_mode=cli_args.agent)
