@@ -6,7 +6,7 @@ Uses structured Pydantic schemas with chain-of-thought rationale and binary rubr
 import sys
 import json
 from pathlib import Path
-from typing import List, Dict, Any, Optional, Literal
+from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
 from langchain_core.messages import SystemMessage, HumanMessage
 
@@ -15,6 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from utils.config import ProviderName
 from utils.llm_provider import get_chat_model, DEFAULT_PROVIDER
 from customer_support_account_operations_agent.observability.langfuse_tracer import get_langfuse_callback
 from customer_support_account_operations_agent.observability.native_tracer import (
@@ -89,7 +90,7 @@ class SupportAgentJudge:
     Calibrated evaluator using a zero-temperature LLM with structured Pydantic output.
     """
 
-    def __init__(self, model_name: Optional[str] = None, provider: Literal["google", "groq"] = DEFAULT_PROVIDER):
+    def __init__(self, model_name: Optional[str] = None, provider: ProviderName = DEFAULT_PROVIDER):
         self.provider = provider.lower()
         self.model_name = model_name
         self.output_mode = None

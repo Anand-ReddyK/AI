@@ -1,0 +1,200 @@
+{
+  "checkpoint_7_4": {
+    "label": "Checkpoint 7.4 Hardened + Cached + Routed",
+    "count": 15,
+    "total_latency_ms": 165764.51,
+    "avg_latency_ms": 11050.97,
+    "total_input_tokens": 34302,
+    "total_output_tokens": 3716,
+    "total_decision_tokens": 2636,
+    "total_cost_usd": 0.006231875,
+    "cache_hits": 2,
+    "tier_breakdown": {
+      "CACHE": 2,
+      "FAST": 7,
+      "REASONING": 6
+    },
+    "records": [
+      {
+        "idx": 1,
+        "type": "greeting",
+        "query": "Hello!",
+        "tier": "FAST",
+        "cache_hit": false,
+        "latency_ms": 21896.68,
+        "input_tokens": 934,
+        "output_tokens": 26,
+        "decision_tokens": 0,
+        "cost_usd": 7.785e-05
+      },
+      {
+        "idx": 2,
+        "type": "simple_faq",
+        "query": "What constitutes Free Services under our terms of service?",
+        "tier": "FAST",
+        "cache_hit": false,
+        "latency_ms": 15196.72,
+        "input_tokens": 2623,
+        "output_tokens": 160,
+        "decision_tokens": 234,
+        "cost_usd": 0.000268125
+      },
+      {
+        "idx": 3,
+        "type": "simple_faq",
+        "query": "When is an invoice payment due once we receive it from billing?",
+        "tier": "FAST",
+        "cache_hit": false,
+        "latency_ms": 3586.13,
+        "input_tokens": 2561,
+        "output_tokens": 68,
+        "decision_tokens": 237,
+        "cost_usd": 0.000236175
+      },
+      {
+        "idx": 4,
+        "type": "simple_faq",
+        "query": "What happens if we hit our monthly Email Send Limit before month end?",
+        "tier": "FAST",
+        "cache_hit": false,
+        "latency_ms": 39506.49,
+        "input_tokens": 2804,
+        "output_tokens": 147,
+        "decision_tokens": 242,
+        "cost_usd": 0.0002786
+      },
+      {
+        "idx": 5,
+        "type": "complex_policy",
+        "query": "Does HubSpot use customer data to train AI models and can we opt out?",
+        "tier": "REASONING",
+        "cache_hit": false,
+        "latency_ms": 3874.58,
+        "input_tokens": 2630,
+        "output_tokens": 503,
+        "decision_tokens": 239,
+        "cost_usd": 0.0007201999999999999
+      },
+      {
+        "idx": 6,
+        "type": "complex_policy",
+        "query": "Can our accounting team deduct withholding tax and what is the receipt deadline?",
+        "tier": "REASONING",
+        "cache_hit": false,
+        "latency_ms": 4763.52,
+        "input_tokens": 2536,
+        "output_tokens": 520,
+        "decision_tokens": 238,
+        "cost_usd": 0.0007162
+      },
+      {
+        "idx": 7,
+        "type": "complex_policy",
+        "query": "Under Section 9.1, do scheduled maintenance windows qualify for SLA downtime refunds?",
+        "tier": "REASONING",
+        "cache_hit": false,
+        "latency_ms": 4374.87,
+        "input_tokens": 2529,
+        "output_tokens": 375,
+        "decision_tokens": 241,
+        "cost_usd": 0.00062845
+      },
+      {
+        "idx": 8,
+        "type": "volatile_account",
+        "query": "Could you check the balance and tier for account acc_pro_202?",
+        "tier": "REASONING",
+        "cache_hit": false,
+        "latency_ms": 7670.2,
+        "input_tokens": 1859,
+        "output_tokens": 184,
+        "decision_tokens": 241,
+        "cost_usd": 0.00041334999999999994
+      },
+      {
+        "idx": 9,
+        "type": "volatile_account",
+        "query": "Check account acc_free_101 \u2014 can a rep call me by phone right now?",
+        "tier": "REASONING",
+        "cache_hit": false,
+        "latency_ms": 19001.58,
+        "input_tokens": 4301,
+        "output_tokens": 580,
+        "decision_tokens": 244,
+        "cost_usd": 0.0010175499999999999
+      },
+      {
+        "idx": 10,
+        "type": "volatile_account",
+        "query": "Can I get a $25 refund on acc_pro_202 for duplicate billing last week?",
+        "tier": "REASONING",
+        "cache_hit": false,
+        "latency_ms": 26100.28,
+        "input_tokens": 5108,
+        "output_tokens": 700,
+        "decision_tokens": 246,
+        "cost_usd": 0.0012108
+      },
+      {
+        "idx": 11,
+        "type": "greeting",
+        "query": "Hi there",
+        "tier": "FAST",
+        "cache_hit": false,
+        "latency_ms": 6535.53,
+        "input_tokens": 934,
+        "output_tokens": 23,
+        "decision_tokens": 0,
+        "cost_usd": 7.695e-05
+      },
+      {
+        "idx": 12,
+        "type": "simple_faq_repeat",
+        "query": "What are Free Services in the HubSpot Terms of Service?",
+        "tier": "FAST",
+        "cache_hit": false,
+        "latency_ms": 9255.61,
+        "input_tokens": 2634,
+        "output_tokens": 260,
+        "decision_tokens": 235,
+        "cost_usd": 0.00029905000000000003
+      },
+      {
+        "idx": 13,
+        "type": "simple_faq_repeat",
+        "query": "How many days do we have to pay an invoice after billing sends it?",
+        "tier": "CACHE",
+        "cache_hit": true,
+        "latency_ms": 263.86,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "decision_tokens": 0,
+        "cost_usd": 0.0
+      },
+      {
+        "idx": 14,
+        "type": "simple_faq_repeat",
+        "query": "What happens once we reach our monthly Email Send Limit?",
+        "tier": "FAST",
+        "cache_hit": false,
+        "latency_ms": 3546.09,
+        "input_tokens": 2849,
+        "output_tokens": 170,
+        "decision_tokens": 239,
+        "cost_usd": 0.000288575
+      },
+      {
+        "idx": 15,
+        "type": "complex_repeat",
+        "query": "Are customer prompts used to train HubSpot AI models, and how do we opt out?",
+        "tier": "CACHE",
+        "cache_hit": true,
+        "latency_ms": 192.37,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "decision_tokens": 0,
+        "cost_usd": 0.0
+      }
+    ]
+  }
+}

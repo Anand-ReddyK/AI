@@ -6,7 +6,7 @@ DELIBRATELY MISSING: Tracing, Gaurdrails, PII Masking, Action Boundaries, Cachin
 
 import sys
 from pathlib import Path
-from typing import Optional, Literal
+from typing import Optional
 
 from langchain_core.messages import SystemMessage
 from langgraph.graph import StateGraph, START, END
@@ -17,6 +17,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from utils.config import ProviderName
 from utils.llm_provider import get_chat_model, DEFAULT_PROVIDER
 from customer_support_account_operations_agent.agents.state import SupportAgantState
 from customer_support_account_operations_agent.tools.policy_tools import search_billing_policy
@@ -46,7 +47,7 @@ ALL_TOOLS = [search_billing_policy, get_customer_account, issue_refund, rotate_a
 
 def create_raw_support_agent(
         model_name: Optional[str] = None,
-        provider: Literal["google", "groq"] = DEFAULT_PROVIDER
+        provider: ProviderName = DEFAULT_PROVIDER
     ):
     """Builds and compiles the baseline LangGraph state machine."""
     # 1. Initialize LLM with tools bound

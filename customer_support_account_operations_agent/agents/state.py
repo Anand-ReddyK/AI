@@ -23,3 +23,23 @@ class HardenedSupportState(TypedDict):
     pii_vault: dict[str, str]
     security_blocked: bool
     blocked_reason: str
+
+class OptimizedSupportState(TypedDict):
+    """
+    Security-hardened + cost/latency-optimized LangGraph state (Milestone 7.4).
+    """
+
+    messages: Annotated[Sequence[BaseMessage], add_messages]
+    pii_vault: dict[str, str]
+    security_blocked: bool
+    blocked_reason: str
+    normalized_query: str
+    cache_hit: bool
+    cache_similarity: float
+    cache_latency_ms: float
+    selected_tier: str
+    selected_provider: str
+    selected_model: str
+    routing_latency_ms: float
+    decision_input_tokens: int
+    used_stateful_tools: bool

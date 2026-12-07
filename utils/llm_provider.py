@@ -12,10 +12,11 @@ logging.getLogger("google_genai").setLevel(logging.ERROR)
 
 
 import os
-from typing import Optional, List, Dict, Literal, Union
+import uuid
+from typing import Optional, List, Dict, Union
 from dotenv import load_dotenv
 
-from utils.config import PROVIDER_MODELS
+from utils.config import PROVIDER_MODELS, ProviderName, SUPPORTED_PROVIDERS
 
 load_dotenv()
 
@@ -29,7 +30,7 @@ DEFAULT_PROVIDER = os.getenv("AI_PROVIDER", "google").lower()
 def get_chat_model(
         model_name: Optional[str] = None,
         temperature: float = 0.0,
-        provider: Literal["google", "groq"] = DEFAULT_PROVIDER,
+        provider: ProviderName = DEFAULT_PROVIDER,
         **kwargs
     ):
     """
@@ -38,7 +39,7 @@ def get_chat_model(
     Args:
         model_name: Optional model override. If None, uses default for that provider
         temperature: sampling temperature
-        provider: "google" or "groq". Defaults to global AI_PROVIDER    
+        provider: Provider identifier from ProviderName. Defaults to global AI_PROVIDER
     """
     selected_provider = provider.lower()
 
@@ -75,11 +76,51 @@ def get_chat_model(
             max_retries=kwargs.pop("max_retries", 5),
             **kwargs
         )
+
+    elif selected_provider == "opencode":
+        from langchain_openai import ChatOpenAI
+
+        api_key = os.getenv("OPENCODE_API_KEY")
+        if not api_key:
+            raise ValueError("OPENCODE_API_KEY not found in environment variable")
+
+        chosen_model = model_name if model_name else PROVIDER_MODELS["opencode"]["eval"]
+        base_url = PROVIDER_MODELS["opencode"]["base_url"]
+        session_id = kwargs.pop("session_id", None) or f"ai-app-{uuid.uuid4()}"
+        headers = dict(kwargs.pop("default_headers", {}) or {})
+        headers.setdefault("x-opencode-session", session_id)
+
+        print(f"[LLM Factory] Active Evaluator: OpenCode Go {chosen_model}")
+        return ChatOpenAI(
+            model=chosen_model,
+            base_url=base_url,
+            api_key=api_key,
+            temperature=temperature,
+            max_retries=kwargs.pop("max_retries", 5),
+            default_headers=headers,
+            **kwargs
+        )
     else:
-        raise ValueError(f"Invalid provider: {selected_provider}. Must be 'google' or 'groq'")
+        raise ValueError(f"Invalid provider: {selected_provider}. Must be one of {SUPPORTED_PROVIDERS}")
 
 
 get_eval_llm = get_chat_model
+
+def get_decision_model():
+    """
+    Returns a Google GenAI client configured on v1beta for the Decision API
+    """
+    from google import genai
+
+    api_key = os.getenv("GOOGLE_API_KEY")
+    if not api_key:
+        return ValueError("GOOGLE_API_KEY not found in enviroment variables")
+    
+    return genai.Client(
+        api_key=api_key,
+        http_options={"api_version": "v1beta"}
+    )
+
 
 
 def extract_text_from_response(response) -> str:
@@ -102,7 +143,7 @@ def extract_text_from_response(response) -> str:
 def chat_completion(
     messages: Union[str, List[Dict[str, str]]],
     system_prompt: Optional[str] = None,
-    provider: Literal["google", "groq"] = DEFAULT_PROVIDER,
+    provider: ProviderName = DEFAULT_PROVIDER,
     temperature: float = 0.0,
     model_name: Optional[str] = None,
     fallback_on_error: bool = True,

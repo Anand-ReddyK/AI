@@ -512,4 +512,38 @@ Instead of writing a monolithic guardrail class, we implemented OWASP LLM01 (Pro
 
 ## Milestone 7.4: Cost & Latency Optimization (The Acceleration Layer)
 
+### What We Built:
+1. **Isolated Semantic Vector Cache (`optimization/semantic_cache.py`)**: Built a Qdrant-backed semantic cache using local `all-MiniLM-L6-v2` (384-dim) embeddings in an isolated store (avoiding `HybridRetriever`'s file lock on `local_qdrant_db`). Applied server-side TTL filtering (`query_filter` on `created_at >= now - ttl_seconds`), `purge_expired()`, volatility detection (`acc_...`, Presidio `[ENTITY_N]` tokens, balance/key keywords), and cache-poisoning guards (`security_blocked` or `used_stateful_tools` never stored).
+2. **Semantic Model Router via Gemini Decision 1 (`optimization/model_router.py`, `utils/llm_provider.py`)**: Replaced brittle keyword regex with Google's `gemini-decision-1` model (`v1beta` Decisions API via `google-genai >= 3.5.0`), producing calibrated `choice` probabilities with **zero output tokens** (`$0.10 / 1M` input tokens on Paid Tier, Free on Free Tier). Enforced fail-safe confidence gating (`confidence < 0.70` $\to$ `REASONING`), 0 ms local greeting detection, and graceful API error fallback.
+3. **Hardened + Accelerated Agent & 30-Query Benchmark (`agents/optimized_support_agent.py`, `optimization/benchmark_optimization.py`)**: Wired `SemanticCache` + `TieredModelRouter` behind `input_firewall` (embedding clean `normalized_query` rather than `<untrusted_user_input>` XML wrappers) and benchmarked 30 realistic queries against Checkpoint 7.3:
+   - **Total Tokens:** `157,680` $\to$ `104,099` (**34.0% reduction**)
+   - **Total Cost:** `$0.021854` $\to$ `$0.017769` (**18.7% cheaper**, including `5,015` router tokens)
+   - **Tier Split:** `{'CACHE': 5, 'FAST': 14, 'REASONING': 11}` (`16.7%` cache hit rate)
+   - **Latency Note:** Average latency shifted slightly (`4,168.0 ms` $\to$ `4,606.9 ms`) because `cache_hits` saved full turns while `25` cache misses added the `gemini-decision-1` network hop + rate-limit variance—proving routing overhead only pays off when cache hit rate or `FAST` vs `REASONING` speed spread outweighs the router RTT.
+
+### Real Insights & Engineering Takeaways:
+* **Calibrating MiniLM Cosine Thresholds (`0.92` $\to$ `0.80`)**: Empirical testing showed valid paraphrases score `0.818`–`0.943` on `all-MiniLM-L6-v2` while the highest unrelated cross-topic pair scored `0.395`. Lowering `similarity_threshold` from `0.92` to `0.80` unlocked real paraphrase hits with >40 points of separation from false positives.
+* **Server-Side `query_filter` Prevents Cache Shadowing**: Checking TTL only in Python after `limit=1` allows expired entries to shadow valid fresher entries behind them. Passing `Filter(must=[FieldCondition(key="created_at", range=Range(gte=cutoff))])` directly to `QdrantClient.query_points(...)` excludes stale vectors at index level before selecting top hits.
+* **Preserving `usage_metadata` Across Firewall Rewrites**: Rebuilding `AIMessage(id=..., content=...)` inside `output_firewall_node` originally wiped `usage_metadata`, causing greetings (`0` tool calls) and final synthesis turns to report `0` tokens until explicitly copied forward.
+
+### Known Limitations & Multi-Turn Production Architecture:
+1. **Model Switching Invalidates Multi-Turn KV Cache (KV Cache Thrashing)**:
+   * *The Limitation:* Per-turn stateless routing (`FAST` $\to$ `REASONING` $\to$ `FAST`) works for single Q&As, **not** multi-turn conversations. Providers grant large cost/latency discounts when subsequent turns reuse the same model's prefix **KV cache**. Switching models mid-conversation forces the new model to cold-recompute attention KV states over the entire accumulated history, destroying KV-cache savings and inflating prefill cost.
+   * *How to Solve It (Monotonic / Sticky Escalation):* Start a conversation on `FAST`, and once any complex turn escalates to `REASONING`, latch `sticky_tier = "REASONING"` in LangGraph state for the remainder of the session—never downgrading back to `FAST` mid-thread.
+2. **Direct Cache Exit Breaks Multi-Turn Context (`Turn 2+`)**:
+   * *The Limitation:* Short-circuiting straight from `SemanticCache` to `END` only works for Turn 1 standalone FAQs. From the second user message onward, queries rely on prior conversational state (*"Does that apply to Pro too?"*), and returning a verbatim static answer ignores thread context.
+   * *How to Solve It (Cache-as-Context / RAG Bypass):* On `Turn 2+`, replace direct exit with **cached reference injection**: pass the matched cache entry as `<cached_reference>` into the active LLM so it skips expensive Qdrant hybrid retrieval + cross-encoder reranking while generating a natural, context-aware answer on top of its warm KV cache.
+
+---
+
+### Interview Drill Questions: Milestone 7.4
+
+#### Q1: "Why can switching back and forth between cheap and frontier models in a multi-turn agent actually INCREASE your cost?"
+* **Prefix KV Cache Thrashing**: Modern LLM APIs cache key/value attention tensors for shared conversation prefixes (`cache_read` tokens are often 50%–90% cheaper than cold input tokens). If Turn 2 runs on Model B and Turn 3 switches back to Model A, Model A misses its KV cache for Turn 2 and must re-prefill the whole thread from scratch.
+* **Production Pattern**: Use **sticky/monotonic escalation** (`FAST` $\to$ `REASONING` once, then stay on `REASONING` for that conversation) rather than ping-ponging per turn.
+
+#### Q2: "Where must a Semantic Cache sit relative to PII Masking and Prompt Injection Guardrails, and what should never be cached?"
+* **Security Ordering**: Always run `PresidioPIIMasker` and `InjectionShield` **before** cache lookup/storage. Putting the cache in front of security lets attackers exploit benign high-similarity cache hits or poison entries for downstream users.
+* **Volatility & Poisoning Exclusions**: Never cache blocked prompts, canary-compromised outputs, queries containing account IDs/PII tokens, or turns that invoked stateful tools (`get_customer_account`, `issue_refund`, `rotate_api_key`). Cache only stateless, policy-grounded answers with a bounded TTL.
+
 ## Milestone 7.5: Production-Hardened Capstone Deliverable

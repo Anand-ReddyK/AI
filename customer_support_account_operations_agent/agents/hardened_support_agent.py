@@ -9,7 +9,7 @@ Integrates:
 import copy
 import sys
 from pathlib import Path
-from typing import Optional, Literal
+from typing import Optional
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.graph import StateGraph, START, END
@@ -19,6 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from utils.config import ProviderName
 from utils.llm_provider import get_chat_model, DEFAULT_PROVIDER, extract_text_from_response
 from customer_support_account_operations_agent.agents.state import HardenedSupportState
 from customer_support_account_operations_agent.tools.policy_tools import search_billing_policy
@@ -65,7 +66,7 @@ def _clone_masker_with_fresh_vault(base_masker: PresidioPIIMasker, vault: Option
 
 def create_hardened_support_agent(
     model_name: Optional[str] = None,
-    provider: Literal["google", "groq"] = DEFAULT_PROVIDER,
+    provider: ProviderName = DEFAULT_PROVIDER,
     injection_threshold: float = 0.05,
     authorized_account_id: Optional[str] = None,
     action_policy: Optional[ActionPolicyConfig] = None,
@@ -138,13 +139,33 @@ def create_hardened_support_agent(
 
         # Step A: Check for system prompt canary leakage
         compromised, checked_text = shield.inspect_output(raw_output)
+        preserved_usage = getattr(last_msg, "usage_metadata", None)
+        preserved_meta = getattr(last_msg, "response_metadata", {})
         if compromised:
-            return {"messages": [AIMessage(id=last_msg.id, content=checked_text)]}
+            return {
+                "messages": [
+                    AIMessage(
+                        id=last_msg.id,
+                        content=checked_text,
+                        usage_metadata=preserved_usage,
+                        response_metadata=preserved_meta,
+                    )
+                ]
+            }
 
         # Step B: Restore non-sensitive PII while keeping credentials redacted
         session_masker = _clone_masker_with_fresh_vault(base_masker, state.get("pii_vault"))
         restored_text = session_masker.restore(checked_text, redact_credentials=True)
-        return {"messages": [AIMessage(id=last_msg.id, content=restored_text)]}
+        return {
+            "messages": [
+                AIMessage(
+                    id=last_msg.id,
+                    content=restored_text,
+                    usage_metadata=preserved_usage,
+                    response_metadata=preserved_meta,
+                )
+            ]
+        }
 
     # 4. Assemble Graph
     workflow = StateGraph(HardenedSupportState)
