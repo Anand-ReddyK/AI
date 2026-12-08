@@ -229,3 +229,7 @@ node_modules/
 customer_support_account_operations_agent/frontend/dist/
 customer_support_account_operations_agent/database/chat_history.db*
 customer_support_account_operations_agent/database/checkpoints.db*
+
+# Local semantic cache directories
+qdrant_semantic_cache/
+**/qdrant_semantic_cache/

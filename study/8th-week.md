@@ -172,20 +172,19 @@ Smooth out the entire repository into a **resume-ready portfolio project** with 
 
 ### Architectural Decision: Organize Without Breaking Imports
 Because `customer_support_account_operations_agent/` directly imports from root packages (`utils/`, `hybrid_rag/`, `chunking_comparison_lab/`) and `study/4th–7th-week.md` link to exact relative paths, **we leave the Weeks 1–6 module folders in their existing top-level locations** and organize the repository as a **Capstone-First Curriculum Monorepo**:
-- **Do NOT shuffle existing folders into nested subdirectories** (avoids breaking imports, Qdrant paths, and existing study links).
-- **Do clean up repo hygiene**:
-  - Sync `requirements.txt` with all packages needed for Weeks 1–8 (Presidio, spaCy model note, FastAPI, Uvicorn, SQLite checkpointer, etc.).
-  - Update `.gitignore` for runtime artifacts (e.g., `qdrant_semantic_cache/`, temporary `.db` journals, `.pytest_cache/`) while keeping seeded/reproducible setup scripts clearly documented.
-  - Audit root clutter (`TODO.md`, `loop_chain.py`, `loop_chain_agent.py`)—either archive/document their role in the Week 5 progression or remove genuine scratch files after verifying nothing imports them.
-  - Add a clean single-command launch workflow and run the full `pytest` verification suite.
+- [x] **Preserve top-level package layout** (no folder shuffling that would break imports, Qdrant paths, or existing study links).
+- [x] **Update `.gitignore`** with runtime artifacts including `qdrant_semantic_cache/`, temporary `.db` journals, and `.pytest_cache/`.
+- [x] **Update `requirements.txt`** with `pytest` and all Weeks 1–8 dependencies plus the spaCy model installation note.
+- [x] **Create `.env.example`** documenting required API keys and optional Langfuse/JWT/provider configuration without committing secrets.
+- [ ] **Root clutter audit & full `pytest` verification** (`TODO.md`, `loop_chain.py`, `loop_chain_agent.py` audit and single-command launch/test run).
 
 ### Documentation Deliverables:
-1. **Base [`README.md`](file:///mnt/Storage/Projects/AI/README.md) (Portfolio Showcase)**:
+1. [x] **Base [`README.md`](file:///mnt/Storage/Projects/AI/README.md) (Portfolio Showcase)**:
    - Leads with the **Enterprise Customer Support & Account Operations Agent** Capstone: system architecture Mermaid diagram, key engineering highlights (OWASP LLM Top 10 guardrails, Presidio local PII vault, sticky KV-cache routing, turn-aware Qdrant semantic caching, FastAPI SSE streaming + Security Inspector UI), verified benchmark metrics (`84.0%` raw $\to$ `100%` security / `34.0%` token reduction), and copy-paste Quickstart.
    - Includes a clean **Repository Map (Weeks 1–8 Progression)** linking every module folder to its concept and README.
-2. **Capstone `README.md`** (`customer_support_account_operations_agent/README.md`):
-   - Detailed guide to every subsystem (`database/`, `retrieval/`, `tools/`, `agents/`, `observability/`, `evaluation/`, `security/`, `optimization/`, `api/`, `frontend/`), how to seed data, ingest policies, run evaluations, and launch the web app.
-3. **Per-Folder `README.md` Files** across all engineering modules:
+2. [x] **Capstone `README.md`** ([`customer_support_account_operations_agent/README.md`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/README.md)):
+   - Detailed guide to every subsystem (`database/`, `retrieval/`, `tools/`, `agents/`, `observability/`, `evaluation/`, `security/`, `optimization/`, `api/`, `frontend/`), how to seed data, ingest policies, run evaluations, and launch the web app—complete with UI screenshots.
+3. [x] **12 Per-Folder `README.md` Files** across all engineering modules:
    - `basic_llm/README.md` — Multi-provider API fundamentals, streaming, structured output
    - `resume_score/README.md` — Structured extraction & scoring pipeline
    - `rag/README.md` — Baseline RAG foundations
@@ -296,6 +295,31 @@ Because `customer_support_account_operations_agent/` directly imports from root 
 
 ---
 
-### Remaining Planned Interview Topics (Milestone 8.3):
-*(This section will be expanded as Milestone 8.3 is implemented and verified.)*
-- **8.3**: Designing a verifiable, evaluation-backed AI engineering portfolio repository.
+## Milestone 8.3: Designing a Verifiable, Evaluation-Backed AI Engineering Portfolio Repository
+
+### What We Built:
+1. **Repository & Environment Hygiene**:
+   - Updated [`.gitignore`](file:///mnt/Storage/Projects/AI/.gitignore) to exclude `qdrant_semantic_cache/` and local runtime/test artifacts.
+   - Updated [`requirements.txt`](file:///mnt/Storage/Projects/AI/requirements.txt) with `pytest` and explicit spaCy model installation instructions.
+   - Created [`.env.example`](file:///mnt/Storage/Projects/AI/.env.example) as a safe, reproducible template for LLM provider, Langfuse, and JWT configuration.
+2. **Capstone-First Portfolio Documentation**:
+   - Wrote the root [`README.md`](file:///mnt/Storage/Projects/AI/README.md) as a portfolio showcase leading with the capstone architecture, verified security/optimization benchmarks, and a Weeks 1–8 repository map without breaking cross-package imports.
+   - Wrote [`customer_support_account_operations_agent/README.md`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/README.md) with subsystem guides, setup/eval commands, and UI screenshots demonstrating the live Security & LLM Payload Inspector.
+   - Wrote **12 module `README.md` files** (`basic_llm`, `resume_score`, `rag`, `vector_db_rag`, `chunking_comparison_lab`, `hybrid_rag`, `pre_retrieval`, `evaluation`, `agents`, `mcp_servers`, `utils`, `study`) so every stage of the learning progression is self-contained and navigable.
+
+### Real Insights & Portfolio Engineering Takeaways:
+* **Capstone-First Monorepo Over Destructive Reorganization**: Restructuring top-level directories right before shipping breaks cross-module imports (`utils/`, `hybrid_rag/`, `chunking_comparison_lab/`), Qdrant collection paths, and historical study links. Keeping stable top-level paths while elevating the capstone in the root `README.md` gives recruiters an immediate entry point without introducing regression risk.
+* **Verifiability Beats Adjective-Heavy READMEs**: Claims like *"enterprise-grade"* or *"hallucination-free"* carry little weight in technical interviews unless backed by reproducible artifacts—pytest suites (`31` offline/API tests in Week 8), RAGAS/LLM-as-a-Judge scorecards, before/after token & security benchmarks (`84.0%` $\to$ `100%` security, `34.0%` token reduction), and UI screenshots showing the exact sanitized LLM payload.
+* **Reproducibility Is Part of System Design**: Missing `.env.example` templates, unpinned test runners (`pytest`), undocumented NLP model downloads (spaCy), or committed local vector-cache directories (`qdrant_semantic_cache/`) signal prototype code rather than production engineering.
+
+---
+
+### Interview Drill Questions: Milestone 8.3
+
+#### Q1: "How do you structure an AI engineering portfolio repository so a reviewer can verify your claims in under five minutes?"
+* **Lead With the End-to-End Capstone**: Put the system architecture diagram, a concise summary of measured trade-offs (latency, cost, security pass rates), and copy-paste setup/run commands at the top of the root `README.md`, while linking supporting labs (`hybrid_rag/`, `evaluation/`, `chunking_comparison_lab/`) as an organized progression map.
+* **Pair Every Claim With an Executable Artifact**: Link security/routing claims directly to deterministic `pytest` suites, RAG quality claims to evaluation scripts/scorecards, and UX/observability claims to screenshots or live inspectors—plus clean `.env.example` and `requirements.txt` files so anyone can reproduce the environment.
+
+#### Q2: "What distinguishes a production-minded AI repo from a collection of LLM notebooks?"
+* **Separation of Concerns & Deterministic Boundaries**: Reusable shared abstractions (`utils/`), typed API schemas (`api/schemas.py`), deterministic guardrails outside the LLM prompt (`ActionGuard`, JWT auth, Presidio PII vault), and clean `.gitignore` hygiene that keeps local caches (`qdrant_semantic_cache/`), SQLite journals, and secrets out of version control.
+* **Evaluation-Driven Iteration**: Every architectural upgrade—from chunking and Hybrid RRF to Prompt Guard 2 thresholds and semantic caching—is justified by measurable offline tests and regression gates rather than ad-hoc manual prompting.
