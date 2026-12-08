@@ -341,12 +341,27 @@ export default function ChatMessages({ turns, isStreaming }) {
             <div className="flex flex-col items-start">
               <div
                 className={cn(
-                  "w-full sm:max-w-[92%] border rounded-[5px] px-4 py-3.5 flex flex-col gap-3 paper-shadow",
+                  "w-full sm:max-w-[92%] rounded-[5px] px-4 py-3.5 flex flex-col gap-3 paper-shadow bg-paper",
                   blocked
-                    ? "bg-[#FEF2F2] border-danger/50"
-                    : "bg-paper border-ink/16"
+                    ? "border-[1.5px] border-danger"
+                    : "border border-ink/16"
                 )}
               >
+                {blocked && (
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-danger/20">
+                    <Badge
+                      variant="danger"
+                      stamp
+                      className="bg-paper border-[1.5px] border-danger text-danger font-bold tracking-[0.08em]"
+                    >
+                      BLOCKED // OWASP LLM01
+                    </Badge>
+                    <span className="font-mono text-[10.5px] text-danger uppercase tracking-wider">
+                      Injection Guard Triggered
+                    </span>
+                  </div>
+                )}
+
                 <ThinkingBlock thinking={turn.thinking} isStreaming={turnStreaming} />
 
                 {Array.isArray(turn.tool_calls) && turn.tool_calls.length > 0 && (

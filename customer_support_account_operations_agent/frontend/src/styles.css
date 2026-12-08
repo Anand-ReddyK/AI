@@ -20,6 +20,14 @@
 }
 
 @layer base {
+  :root,
+  html,
+  body {
+    color-scheme: light only;
+    background-color: #efebe3;
+    color: #1d1c20;
+  }
+
   html,
   body,
   #root {

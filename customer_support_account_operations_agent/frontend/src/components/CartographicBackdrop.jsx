@@ -18,8 +18,8 @@ const NORTHERN_SHOAL_PATH =
 
 export default function CartographicBackdrop({ variant = "hero" }) {
   const isHero = variant === "hero";
-  const territoryOpacity = isHero ? 0.78 : 0.3;
-  const lineOpacity = isHero ? 1 : 0.72;
+  const territoryOpacity = isHero ? 0.78 : 0.48;
+  const lineOpacity = isHero ? 1 : 0.88;
 
   return (
     <div

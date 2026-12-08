@@ -310,10 +310,10 @@ export default function App() {
   }
 
   return (
-    <div className="relative flex h-full w-full overflow-hidden paper-board text-ink md:p-3 lg:p-5">
+    <div className="relative flex h-full w-full overflow-hidden text-ink p-3 md:p-5">
       <CartographicBackdrop variant="workspace" />
 
-      <div className="relative z-10 flex flex-1 min-w-0 h-full overflow-hidden md:gap-4">
+      <div className="relative z-10 flex flex-1 min-w-0 h-full overflow-hidden gap-4">
         <Sidebar
           account={auth.account}
           accounts={accounts}
@@ -328,9 +328,9 @@ export default function App() {
           onLogout={handleLogout}
         />
 
-        <main className="flex-1 min-w-0 flex flex-col h-full relative paper-sheet md:rounded-[6px] overflow-hidden">
-          {/* Editorial Dispatch Topbar */}
-          <header className="flex items-center justify-between gap-3 px-5 py-3 border-b border-ink/16 bg-paper/85">
+        <main className="flex-1 min-w-0 flex flex-col h-full relative bg-transparent overflow-hidden gap-3">
+          {/* Floating Editorial Dispatch Topbar */}
+          <header className="paper-sheet bg-paper/95 rounded-[6px] flex items-center justify-between gap-3 px-4 sm:px-5 py-3 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <Button
                 variant="secondary"
@@ -364,18 +364,18 @@ export default function App() {
 
           <SystemPromptDrawer systemPromptPreview={systemPromptPreview} />
 
-          {/* Scrollable Dispatch Feed */}
-          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5" ref={chatScrollRef}>
+          {/* Transparent Scrollable Dispatch Feed over CartographicBackdrop */}
+          <div className="flex-1 overflow-y-auto px-1 sm:px-3 py-2 bg-transparent" ref={chatScrollRef}>
             {chatError && (
-              <div className="max-w-[880px] mx-auto mb-4 bg-[#FEE2E2] border border-danger/50 text-danger px-3.5 py-2.5 rounded-[4px] text-[13px] font-medium">
+              <div className="max-w-[880px] mx-auto mb-4 bg-paper border-[1.5px] border-danger text-danger px-3.5 py-2.5 rounded-[5px] text-[13px] font-medium paper-shadow-sm">
                 {chatError}
               </div>
             )}
             <ChatMessages turns={turns} isStreaming={isStreaming} />
           </div>
 
-          {/* Composer */}
-          <div className="px-4 sm:px-6 py-3.5 border-t border-ink/16 bg-paper/90">
+          {/* Floating Paper Composer */}
+          <div className="paper-sheet bg-paper/95 rounded-[6px] px-4 sm:px-5 py-3 shrink-0">
             <form
               className="max-w-[880px] mx-auto flex gap-2.5 items-end"
               onSubmit={handleFormSubmit}
