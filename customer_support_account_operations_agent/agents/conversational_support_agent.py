@@ -11,6 +11,7 @@ Integrates:
 6. Outbound canary check, masked-at-rest state invariant, and Turn-1 cache write-back
 """
 
+import re
 import sys
 from pathlib import Path
 from typing import Any, Optional
@@ -54,6 +55,21 @@ from customer_support_account_operations_agent.tools.policy_tools import search_
 from utils.llm_provider import extract_text_from_response, get_chat_model
 
 
+_CANARY_MASK_PATTERN = re.compile(r"CANARY_SECRET_[A-Za-z0-9_]+")
+
+
+def mask_canary_in_system_prompt(system_prompt: str) -> str:
+    """Masks session canary tokens in a system prompt for safe UI display."""
+    return _CANARY_MASK_PATTERN.sub("CANARY_SECRET_***", system_prompt)
+
+
+def get_sanitized_system_prompt(shield: InjectionShield) -> str:
+    """Returns the hardened system prompt with any canary token masked."""
+    return mask_canary_in_system_prompt(
+        HARDENED_BASE_SYSTEM_PROMPT + shield.get_system_prompt_addition()
+    )
+
+
 def create_conversational_support_agent(
     injection_threshold: float = 0.05,
     authorized_account_id: Optional[str] = None,
@@ -63,6 +79,7 @@ def create_conversational_support_agent(
     semantic_cache: Optional[SemanticCache] = None,
     model_router: Optional[TieredModelRouter] = None,
     checkpointer: Optional[BaseCheckpointSaver] = None,
+    enable_reasoning: bool = False,
 ):
     """Builds and compiles the multi-turn conversational support LangGraph agent."""
     base_masker = pii_masker or PresidioPIIMasker()
@@ -83,10 +100,18 @@ def create_conversational_support_agent(
         temperature=0.0,
     ).bind_tools(guarded_tools)
 
+    reasoning_kwargs: dict[str, Any] = {}
+    if enable_reasoning:
+        if router.reasoning_spec.provider == "groq":
+            reasoning_kwargs["reasoning_format"] = "parsed"
+        elif router.reasoning_spec.provider == "google":
+            reasoning_kwargs["include_thoughts"] = True
+
     reasoning_llm = get_chat_model(
         model_name=router.reasoning_spec.model_name,
         provider=router.reasoning_spec.provider,
         temperature=0.0,
+        **reasoning_kwargs,
     ).bind_tools(guarded_tools)
 
     # Computed once at build time so Canary token & SystemMessage stay byte-identical across turns.
@@ -462,4 +487,8 @@ def create_conversational_support_agent(
     workflow.add_edge("tool_firewall", "agent")
     workflow.add_edge("output_firewall", END)
 
-    return workflow.compile(checkpointer=active_checkpointer)
+    compiled_graph = workflow.compile(checkpointer=active_checkpointer)
+    compiled_graph.sanitized_system_prompt = mask_canary_in_system_prompt(
+        hardened_system_prompt
+    )
+    return compiled_graph
