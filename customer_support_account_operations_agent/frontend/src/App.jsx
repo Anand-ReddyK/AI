@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Menu, Send, Square } from "lucide-react";
 import {
   clearStoredAuth,
   fetchAccounts,
@@ -13,6 +14,8 @@ import ChatMessages from "./components/ChatMessages.jsx";
 import LoginScreen from "./components/LoginScreen.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import SystemPromptDrawer from "./components/SystemPromptDrawer.jsx";
+import { Badge } from "./components/ui/badge.jsx";
+import { Button } from "./components/ui/button.jsx";
 
 export default function App() {
   const [auth, setAuth] = useState(() => getStoredAuth());
@@ -306,7 +309,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className="flex h-full w-full overflow-hidden paper-board text-ink">
       <Sidebar
         account={auth.account}
         accounts={accounts}
@@ -321,40 +324,62 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      <main className="main-pane">
-        <header className="topbar">
-          <div className="topbar-left">
-            <button
-              type="button"
-              className="mobile-menu-btn"
+      <main className="flex-1 min-w-0 flex flex-col h-full relative">
+        {/* Editorial Dispatch Topbar */}
+        <header className="flex items-center justify-between gap-3 px-5 py-2.5 border-b border-ink bg-sheet">
+          <div className="flex items-center gap-3 min-w-0">
+            <Button
+              variant="secondary"
+              size="sm"
+              className="md:hidden px-2 py-1.5"
               onClick={() => setMobileSidebarOpen((v) => !v)}
+              aria-label="Open menu"
             >
-              Menu
-            </button>
-            <span className="topbar-title">Security-Transparent Support Console</span>
+              <Menu className="w-4 h-4" />
+            </Button>
+
+            <Badge variant="tape" stamp className="border-ink paper-shadow-sm shrink-0">
+              FIG. 08 // SUPPORT DESK
+            </Badge>
+
+            <h1 className="font-display font-bold text-[16px] text-ink truncate m-0">
+              Security-Transparent Support Console
+            </h1>
           </div>
-          {activeThreadId && (
-            <span className="topbar-thread-id">{activeThreadId}</span>
-          )}
+
+          <div className="flex items-center gap-2 shrink-0">
+            {activeThreadId ? (
+              <span className="font-mono text-[11px] px-2 py-0.5 bg-paper border border-ink/30 rounded-[3px] text-muted hidden sm:inline-block">
+                {activeThreadId}
+              </span>
+            ) : (
+              <span className="font-stamp text-[10.5px] uppercase tracking-wider text-muted hidden sm:inline-block">
+                {auth.account.account_id}
+              </span>
+            )}
+          </div>
         </header>
 
         <SystemPromptDrawer systemPromptPreview={systemPromptPreview} />
 
-        <div className="chat-scroll" ref={chatScrollRef}>
+        {/* Scrollable Dispatch Feed */}
+        <div className="flex-1 overflow-y-auto px-5 py-5" ref={chatScrollRef}>
           {chatError && (
-            <div className="chat-container" style={{ marginBottom: 14 }}>
-              <div className="error-banner" style={{ marginBottom: 0 }}>
-                {chatError}
-              </div>
+            <div className="max-w-[880px] mx-auto mb-4 bg-[#FEE2E2] border border-danger text-danger px-3.5 py-2.5 rounded-[4px] text-[13px] font-medium">
+              {chatError}
             </div>
           )}
           <ChatMessages turns={turns} isStreaming={isStreaming} />
         </div>
 
-        <div className="composer-wrap">
-          <form className="composer-form" onSubmit={handleFormSubmit}>
+        {/* Composer */}
+        <div className="px-5 py-3.5 border-t border-ink bg-sheet">
+          <form
+            className="max-w-[880px] mx-auto flex gap-2.5 items-end"
+            onSubmit={handleFormSubmit}
+          >
             <textarea
-              className="composer-textarea"
+              className="flex-1 resize-none min-h-[44px] max-h-[140px] bg-paper border border-ink rounded-[4px] text-ink placeholder:text-muted/70 px-3.5 py-2.5 text-[14px] leading-snug outline-none focus:ring-2 focus:ring-tape/60 disabled:opacity-60"
               rows={1}
               placeholder="Ask about policies, your account, or test a security scenario..."
               value={inputText}
@@ -363,21 +388,25 @@ export default function App() {
               disabled={isStreaming}
             />
             {isStreaming ? (
-              <button
+              <Button
                 type="button"
-                className="btn-danger"
+                variant="danger"
                 onClick={handleStopStreaming}
+                className="h-[44px] px-4 shrink-0"
               >
-                Stop
-              </button>
+                <Square className="w-3.5 h-3.5 fill-current" />
+                <span>Stop</span>
+              </Button>
             ) : (
-              <button
+              <Button
                 type="submit"
-                className="btn-primary"
+                variant="primary"
                 disabled={!inputText.trim()}
+                className="h-[44px] px-4 shrink-0"
               >
-                Send
-              </button>
+                <span>Send</span>
+                <Send className="w-3.5 h-3.5" />
+              </Button>
             )}
           </form>
         </div>

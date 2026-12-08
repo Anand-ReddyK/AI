@@ -1,6 +1,10 @@
 import React, { useState } from "react";
+import { ChevronDown, ChevronUp, Cpu, Lock, ShieldCheck, Wrench } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { cn } from "../lib/utils.js";
+import { Badge } from "./ui/badge.jsx";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./ui/collapsible.jsx";
 
 const MARKDOWN_COMPONENTS = {
   table: ({ children }) => (
@@ -38,24 +42,24 @@ function normalizePiiEntities(entities) {
   return [];
 }
 
-function getScorePillClass(score) {
-  if (score >= 0.05) return "pill pill-red";
-  if (score > 0.01) return "pill pill-amber";
-  return "pill pill-green";
+function getScoreBadgeVariant(score) {
+  if (score >= 0.05) return "danger";
+  if (score > 0.01) return "warn";
+  return "safe";
 }
 
 function getTelemetryModeBadge(turn) {
   const inspection = turn.turn_inspection || {};
   const telemetry = turn.telemetry || {};
   const blocked = Boolean(telemetry.security_blocked || inspection.security_blocked);
-  if (blocked) return { label: "BLOCKED", cls: "pill pill-red" };
+  if (blocked) return { label: "BLOCKED", variant: "danger" };
 
   const tier = (telemetry.selected_tier || inspection.selected_tier || "").toUpperCase();
   const cacheHit = Boolean(telemetry.cache_hit || inspection.cache_mode === "DIRECT_HIT");
-  if (tier === "CACHE" || cacheHit) return { label: "CACHE", cls: "pill pill-green" };
-  if (tier === "REASONING") return { label: "REASONING", cls: "pill pill-indigo" };
-  if (tier === "FAST") return { label: "FAST", cls: "pill pill-blue" };
-  return { label: tier || "PENDING", cls: "pill pill-slate" };
+  if (tier === "CACHE" || cacheHit) return { label: "CACHE", variant: "safe" };
+  if (tier === "REASONING") return { label: "REASONING", variant: "tape" };
+  if (tier === "FAST") return { label: "FAST", variant: "ink" };
+  return { label: tier || "PENDING", variant: "muted" };
 }
 
 function SecurityPayloadDrawer({ turn }) {
@@ -70,83 +74,103 @@ function SecurityPayloadDrawer({ turn }) {
       : "—";
 
   return (
-    <>
-      <button
-        type="button"
-        className="payload-toggle"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-      >
-        Security &amp; LLM Payload {open ? "▴" : "▾"}
-      </button>
+    <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col items-end">
+      <CollapsibleTrigger className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border border-ink/50 bg-paper text-[11.5px] font-mono text-muted hover:text-ink hover:border-ink transition-colors">
+        <Lock className="w-3 h-3" />
+        <span>Security &amp; LLM Payload</span>
+        {open ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+      </CollapsibleTrigger>
 
-      {open && (
-        <div className="security-panel">
-          <div className="security-kv-grid">
-            <div className="kv-item">
-              <span className="kv-label">Injection Score</span>
-              <span className="kv-value">
-                <span className={getScorePillClass(injectionScore)}>
-                  {injectionScore.toFixed(3)}
-                </span>
+      <CollapsiblePanel className="w-full max-w-full sm:max-w-[85%] mt-1.5">
+        <div className="bg-paper border border-ink rounded-[4px] p-3.5 space-y-3 paper-shadow-sm text-[12.5px]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5">
+            <div className="flex flex-col gap-0.5">
+              <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
+                Prompt Guard Score
               </span>
+              <div>
+                <Badge variant={getScoreBadgeVariant(injectionScore)} stamp>
+                  {injectionScore >= 0.05 ? "BLOCK" : "SAFE"} · {injectionScore.toFixed(3)}
+                </Badge>
+              </div>
             </div>
-            <div className="kv-item">
-              <span className="kv-label">Cache Mode / Similarity</span>
-              <span className="kv-value">
+
+            <div className="flex flex-col gap-0.5">
+              <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
+                Cache Mode / Sim
+              </span>
+              <span className="font-mono text-[12px] text-ink">
                 {cacheMode} ({cacheSim})
               </span>
             </div>
-            <div className="kv-item">
-              <span className="kv-label">Tier / Sticky</span>
-              <span className="kv-value">
+
+            <div className="flex flex-col gap-0.5">
+              <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
+                Tier / Sticky
+              </span>
+              <span className="font-mono text-[12px] text-ink">
                 {inspection.selected_tier || "—"} / {inspection.sticky_tier || "none"}
               </span>
             </div>
-            <div className="kv-item">
-              <span className="kv-label">Selected Model</span>
-              <span className="kv-value">{inspection.selected_model || "—"}</span>
+
+            <div className="flex flex-col gap-0.5">
+              <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
+                Selected Model
+              </span>
+              <span className="font-mono text-[12px] text-ink truncate">
+                {inspection.selected_model || "—"}
+              </span>
             </div>
-            <div className="kv-item">
-              <span className="kv-label">Routing Latency</span>
-              <span className="kv-value">
+
+            <div className="flex flex-col gap-0.5">
+              <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
+                Routing Latency
+              </span>
+              <span className="font-mono text-[12px] text-ink">
                 {inspection.routing_latency_ms !== undefined
                   ? `${Number(inspection.routing_latency_ms).toFixed(1)} ms`
                   : "—"}
               </span>
             </div>
-            <div className="kv-item">
-              <span className="kv-label">Cached Reference Used</span>
-              <span className="kv-value">
+
+            <div className="flex flex-col gap-0.5">
+              <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
+                Cached Ref Used
+              </span>
+              <span className="font-mono text-[12px] text-ink">
                 {inspection.cached_reference_used ? "Yes" : "No"}
               </span>
             </div>
           </div>
 
-          <div className="kv-item">
-            <span className="kv-label">PII Entities Masked</span>
+          <div className="flex flex-col gap-1 pt-2 border-t border-ink/15">
+            <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
+              PII Entities Masked
+            </span>
             {piiBadges.length > 0 ? (
-              <div className="badge-row">
+              <div className="flex flex-wrap gap-1.5">
                 {piiBadges.map((b) => (
-                  <span key={b} className="pill pill-amber">
+                  <Badge key={b} variant="warn" stamp>
                     {b}
-                  </span>
+                  </Badge>
                 ))}
               </div>
             ) : (
-              <span className="kv-value">None detected</span>
+              <span className="font-mono text-[12px] text-muted">None detected</span>
             )}
           </div>
 
-          <div className="kv-item">
-            <span className="kv-label">Sandboxed LLM Input (&lt;untrusted_user_input&gt;)</span>
-            <pre className="code-block">
+          <div className="flex flex-col gap-1 pt-2 border-t border-ink/15">
+            <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
+              Sandboxed LLM Input (&lt;untrusted_user_input&gt;)
+            </span>
+            <pre className="m-0 p-2.5 bg-background border border-ink/30 rounded-[3px] font-mono text-[11.5px] text-ink whitespace-pre-wrap break-words max-h-[220px] overflow-y-auto">
               {inspection.sandboxed_llm_input || "(pending...)"}
             </pre>
           </div>
         </div>
-      )}
-    </>
+      </CollapsiblePanel>
+    </Collapsible>
   );
 }
 
@@ -154,40 +178,57 @@ function ToolCallSnippet({ tc }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="tool-snippet">
-      <button
-        type="button"
-        className="tool-snippet-header"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-      >
-        <span className="tool-snippet-left">
-          <span className="tool-name-pill">{tc.tool}</span>
-          {tc.status === "running" && <span className="pill pill-blue">Running...</span>}
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className="bg-paper border border-ink/70 rounded-[4px] overflow-hidden"
+    >
+      <CollapsibleTrigger className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-left hover:bg-background/70 transition-colors">
+        <span className="flex items-center gap-2 flex-wrap">
+          <Wrench className="w-3.5 h-3.5 text-muted shrink-0" />
+          <span className="font-mono text-[11.5px] font-semibold text-ink bg-background border border-ink/30 px-2 py-0.5 rounded-[3px]">
+            {tc.tool}
+          </span>
+          {tc.status === "running" && (
+            <Badge variant="ink" stamp>
+              Running...
+            </Badge>
+          )}
           {tc.masked_for_llm && (
-            <span className="pill pill-amber">Masked before LLM</span>
+            <Badge variant="tape" stamp className="border-ink">
+              Masked before LLM
+            </Badge>
           )}
         </span>
-        <span style={{ color: "var(--text-muted)" }}>{open ? "▴" : "▾"}</span>
-      </button>
+        <span className="text-muted shrink-0">
+          {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </span>
+      </CollapsibleTrigger>
 
-      {open && (
-        <div className="tool-snippet-body">
-          <div className="kv-item">
-            <span className="kv-label">Arguments</span>
-            <pre className="code-block">{formatJsonOrText(tc.args || {})}</pre>
+      <CollapsiblePanel>
+        <div className="px-3 py-2.5 border-t border-ink/15 space-y-2.5 bg-paper">
+          <div className="flex flex-col gap-1">
+            <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
+              Arguments
+            </span>
+            <pre className="m-0 p-2 bg-background border border-ink/25 rounded-[3px] font-mono text-[11.5px] text-ink whitespace-pre-wrap break-words max-h-[200px] overflow-y-auto">
+              {formatJsonOrText(tc.args || {})}
+            </pre>
           </div>
+
           {tc.output !== undefined && (
-            <div className="kv-item">
-              <span className="kv-label">
+            <div className="flex flex-col gap-1">
+              <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
                 Output {tc.masked_for_llm ? "(Sanitized for LLM)" : ""}
               </span>
-              <pre className="code-block">{formatJsonOrText(tc.output)}</pre>
+              <pre className="m-0 p-2 bg-background border border-ink/25 rounded-[3px] font-mono text-[11.5px] text-ink whitespace-pre-wrap break-words max-h-[200px] overflow-y-auto">
+                {formatJsonOrText(tc.output)}
+              </pre>
             </div>
           )}
         </div>
-      )}
-    </div>
+      </CollapsiblePanel>
+    </Collapsible>
   );
 }
 
@@ -197,38 +238,52 @@ function ThinkingBlock({ thinking, isStreaming }) {
   if (!thinking) return null;
 
   return (
-    <div className="thinking-box">
-      <button
-        type="button"
-        className="thinking-toggle"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-      >
-        <span>
-          Thinking {isStreaming ? "(streaming...)" : ""} {open ? "▴" : "▾"}
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className="bg-background/70 border border-ink/35 rounded-[4px] overflow-hidden"
+    >
+      <CollapsibleTrigger className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-left text-[12px] font-mono text-muted hover:text-ink hover:bg-paper/60 transition-colors">
+        <span className="inline-flex items-center gap-1.5">
+          <Cpu className="w-3.5 h-3.5" />
+          <span>Thinking {isStreaming ? "(streaming...)" : ""}</span>
+          {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </span>
-        <span>{thinking.length} chars</span>
-      </button>
-      {open && <div className="thinking-content">{thinking}</div>}
-    </div>
+        <span className="text-[11px]">{thinking.length} chars</span>
+      </CollapsibleTrigger>
+
+      <CollapsiblePanel>
+        <div className="px-3 py-2.5 border-t border-ink/15 font-mono text-[11.5px] text-muted whitespace-pre-wrap break-words max-h-[240px] overflow-y-auto bg-paper/70">
+          {thinking}
+        </div>
+      </CollapsiblePanel>
+    </Collapsible>
   );
 }
 
 export default function ChatMessages({ turns, isStreaming }) {
   if (turns.length === 0) {
     return (
-      <div className="welcome-empty">
-        <h2>Ready for Security-Transparent Support</h2>
-        <p>
-          Send a message or click a Demo Scenario chip on the left to observe real-time PII
-          masking, prompt-injection defense, semantic caching, and tiered model routing.
+      <div className="max-w-[580px] mx-auto my-12 bg-sheet border border-ink rounded-[5px] p-7 text-center paper-shadow">
+        <div className="flex justify-center mb-3">
+          <Badge variant="tape" stamp className="border-ink paper-shadow-sm">
+            <ShieldCheck className="w-3 h-3" />
+            DISPATCH READY
+          </Badge>
+        </div>
+        <h2 className="font-display text-xl font-bold text-ink m-0 mb-2">
+          Ready for Security-Transparent Support
+        </h2>
+        <p className="text-[13.5px] text-muted leading-relaxed m-0">
+          Send a dispatch below or select a Demo Scenario tag on the left rail to inspect live
+          PII masking, prompt-injection defense, semantic caching, and tiered model routing.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="chat-container">
+    <div className="max-w-[880px] mx-auto flex flex-col gap-6">
       {turns.map((turn, idx) => {
         const isLast = idx === turns.length - 1;
         const turnStreaming = Boolean(isStreaming && isLast && turn.streaming);
@@ -242,18 +297,32 @@ export default function ChatMessages({ turns, isStreaming }) {
         const latencyMs = telemetry.total_latency_ms;
 
         return (
-          <div key={turn.id || `turn-${idx}`} className="turn-group">
-            <div className="user-row">
-              <div className="user-bubble">{turn.user_display}</div>
+          <div key={turn.id || `turn-${idx}`} className="flex flex-col gap-3">
+            {/* User Dispatch */}
+            <div className="flex flex-col items-end gap-1.5">
+              <div className="max-w-full sm:max-w-[82%] bg-paper border border-ink rounded-[5px] px-4 py-2.5 text-[14px] text-ink whitespace-pre-wrap break-words paper-shadow-sm">
+                <div className="font-stamp text-[9.5px] uppercase tracking-[0.1em] text-muted mb-1">
+                  USER DISPATCH #{idx + 1}
+                </div>
+                {turn.user_display}
+              </div>
               <SecurityPayloadDrawer turn={turn} />
             </div>
 
-            <div className="assistant-row">
-              <div className={`assistant-card ${blocked ? "blocked" : ""}`}>
+            {/* Assistant Dispatch */}
+            <div className="flex flex-col items-start">
+              <div
+                className={cn(
+                  "w-full sm:max-w-[92%] border rounded-[5px] px-4 py-3.5 flex flex-col gap-3 paper-shadow",
+                  blocked
+                    ? "bg-[#FEF2F2] border-danger"
+                    : "bg-sheet border-ink"
+                )}
+              >
                 <ThinkingBlock thinking={turn.thinking} isStreaming={turnStreaming} />
 
                 {Array.isArray(turn.tool_calls) && turn.tool_calls.length > 0 && (
-                  <div className="tools-stack">
+                  <div className="flex flex-col gap-1.5">
                     {turn.tool_calls.map((tc, tcIdx) => (
                       <ToolCallSnippet
                         key={tc.run_id || `${tc.tool}-${tcIdx}`}
@@ -263,7 +332,7 @@ export default function ChatMessages({ turns, isStreaming }) {
                   </div>
                 )}
 
-                <div className="assistant-text">
+                <div className="text-[14px] text-ink break-words leading-relaxed">
                   {turn.assistant_display && (
                     <div className="markdown-body">
                       <ReactMarkdown
@@ -276,15 +345,21 @@ export default function ChatMessages({ turns, isStreaming }) {
                   )}
                   {turnStreaming && <span className="streaming-cursor" />}
                   {turnStreaming && !turn.assistant_display && !turn.thinking && (
-                    <span style={{ color: "var(--text-muted)" }}>Processing turn...</span>
+                    <span className="font-mono text-[12.5px] text-muted">
+                      Processing dispatch...
+                    </span>
                   )}
                 </div>
 
                 {(!turnStreaming || telemetry.selected_tier || inspection.selected_tier) && (
-                  <div className="telemetry-footer">
-                    <span className={modeBadge.cls}>{modeBadge.label}</span>
-                    {modelName && <span>{modelName}</span>}
-                    {latencyMs !== undefined && <span>{Number(latencyMs).toFixed(0)} ms</span>}
+                  <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-ink/15 text-[11.5px] font-mono text-muted">
+                    <Badge variant={modeBadge.variant} stamp>
+                      {modeBadge.label}
+                    </Badge>
+                    {modelName && <span className="text-ink/80">{modelName}</span>}
+                    {latencyMs !== undefined && (
+                      <span className="ml-auto">{Number(latencyMs).toFixed(0)} ms</span>
+                    )}
                   </div>
                 )}
               </div>

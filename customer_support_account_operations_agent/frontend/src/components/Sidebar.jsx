@@ -1,10 +1,14 @@
 import React from "react";
+import { ArrowLeftRight, FilePlus2, KeyRound, MessageSquareText, X } from "lucide-react";
+import { cn } from "../lib/utils.js";
+import { Badge } from "./ui/badge.jsx";
+import { Button } from "./ui/button.jsx";
 
-function getTierPillClass(tier) {
+function getTierBadgeVariant(tier) {
   const normalized = (tier || "").toLowerCase();
-  if (normalized === "enterprise") return "pill pill-indigo";
-  if (normalized === "pro") return "pill pill-blue";
-  return "pill pill-slate";
+  if (normalized === "enterprise") return "tape";
+  if (normalized === "pro") return "ink";
+  return "paper";
 }
 
 function pickOtherAccountId(currentAccountId, accounts) {
@@ -66,92 +70,163 @@ export default function Sidebar({
   ];
 
   return (
-    <aside className={`sidebar ${isOpen ? "open" : ""}`}>
-      <div className="sidebar-account">
-        <div className="sidebar-account-header">
-          <span className="sidebar-account-name">{account.name}</span>
-          <span className={getTierPillClass(account.tier)}>{account.tier}</span>
-        </div>
-        <div className="sidebar-account-sub">{account.account_id}</div>
-        <div className="sidebar-account-metrics">
-          <span>${Number(account.balance_usd).toFixed(2)}</span>
-          <span>{account.masked_api_key}</span>
-        </div>
-      </div>
+    <>
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-20 bg-ink/35 md:hidden"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
 
-      <div className="sidebar-actions">
-        <button
-          type="button"
-          className="btn-new-chat"
-          onClick={() => {
-            onNewChat();
-            onCloseMobile();
-          }}
-          disabled={isStreaming}
-        >
-          + New Chat
-        </button>
-        <button
-          type="button"
-          className="btn-secondary"
-          onClick={onLogout}
-          title="Logout / Switch Account"
-        >
-          Switch
-        </button>
-      </div>
-
-      <div className="sidebar-scroll">
-        <div>
-          <div className="sidebar-section-title">Demo Scenarios</div>
-          <div className="scenario-grid">
-            {scenarios.map((s) => (
+      <aside
+        className={cn(
+          "w-[300px] shrink-0 bg-sheet border-r border-ink flex flex-col h-full overflow-hidden z-30 transition-transform duration-200",
+          "fixed inset-y-0 left-0 md:static md:translate-x-0",
+          isOpen ? "translate-x-0 shadow-[8px_0_0_rgba(29,28,32,0.25)]" : "-translate-x-full"
+        )}
+      >
+        {/* Account Dossier Card */}
+        <div className="p-4 border-b border-ink/20 bg-paper/60">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <span className="font-stamp text-[10px] uppercase tracking-[0.1em] text-muted">
+              ACCOUNT DOSSIER
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Badge variant={getTierBadgeVariant(account.tier)} stamp>
+                {account.tier}
+              </Badge>
               <button
-                key={s.label}
                 type="button"
-                className="scenario-chip"
-                disabled={isStreaming}
-                title={s.prompt}
-                onClick={() => {
-                  onSelectScenario(s.prompt);
-                  onCloseMobile();
-                }}
+                onClick={onCloseMobile}
+                className="md:hidden p-1 text-muted hover:text-ink"
+                aria-label="Close sidebar"
               >
-                {s.label}
+                <X className="w-4 h-4" />
               </button>
-            ))}
+            </div>
+          </div>
+
+          <div className="font-display font-bold text-[16px] text-ink leading-snug">
+            {account.name}
+          </div>
+          <div className="font-mono text-[11.5px] text-muted mt-0.5">
+            {account.account_id}
+          </div>
+
+          <div className="mt-2.5 pt-2 border-t border-ink/15 flex items-center justify-between text-[12px] font-mono text-ink">
+            <span className="font-semibold">${Number(account.balance_usd).toFixed(2)}</span>
+            <span className="inline-flex items-center gap-1 text-muted">
+              <KeyRound className="w-3 h-3" />
+              {account.masked_api_key}
+            </span>
           </div>
         </div>
 
-        <div>
-          <div className="sidebar-section-title">Past Conversations</div>
-          {threads.length === 0 ? (
-            <div className="empty-hint">No conversations yet.</div>
-          ) : (
-            <div className="thread-list">
-              {threads.map((t) => (
+        {/* Primary Actions */}
+        <div className="px-4 py-3 flex items-center gap-2 border-b border-ink/20 bg-sheet">
+          <Button
+            variant="primary"
+            size="sm"
+            className="flex-1 py-2"
+            onClick={() => {
+              onNewChat();
+              onCloseMobile();
+            }}
+            disabled={isStreaming}
+          >
+            <FilePlus2 className="w-3.5 h-3.5" />
+            <span>New Dispatch</span>
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            className="py-2"
+            onClick={onLogout}
+            title="Logout / Switch Account"
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <span>Switch</span>
+          </Button>
+        </div>
+
+        {/* Scrollable Scenarios & Past Dispatches */}
+        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-6">
+          <section>
+            <div className="font-stamp text-[10.5px] uppercase tracking-[0.1em] text-muted mb-2">
+              Demo Scenarios
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {scenarios.map((s) => (
                 <button
-                  key={t.thread_id}
+                  key={s.label}
                   type="button"
-                  className={`thread-item ${t.thread_id === activeThreadId ? "active" : ""}`}
+                  disabled={isStreaming}
+                  title={s.prompt}
                   onClick={() => {
-                    onSelectThread(t.thread_id);
+                    onSelectScenario(s.prompt);
                     onCloseMobile();
                   }}
+                  className="bg-paper border border-ink/70 text-ink rounded-[3px] px-2.5 py-1 text-[11.5px] font-medium text-left transition-colors hover:bg-tape hover:border-ink disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <div className="thread-title">{t.title || "Untitled Chat"}</div>
-                  <div className="thread-meta">
-                    <span>
-                      {t.turn_count} {t.turn_count === 1 ? "turn" : "turns"}
-                    </span>
-                    <span>{formatShortTime(t.updated_at)}</span>
-                  </div>
+                  {s.label}
                 </button>
               ))}
             </div>
-          )}
+          </section>
+
+          <section>
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-stamp text-[10.5px] uppercase tracking-[0.1em] text-muted">
+                Past Dispatches
+              </span>
+              <span className="font-mono text-[10.5px] text-muted">{threads.length}</span>
+            </div>
+
+            {threads.length === 0 ? (
+              <div className="text-[12.5px] text-muted italic py-1">
+                No dispatches recorded yet.
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                {threads.map((t) => {
+                  const isActive = t.thread_id === activeThreadId;
+                  return (
+                    <button
+                      key={t.thread_id}
+                      type="button"
+                      onClick={() => {
+                        onSelectThread(t.thread_id);
+                        onCloseMobile();
+                      }}
+                      className={cn(
+                        "w-full text-left rounded-[4px] px-2.5 py-2 border transition-colors flex flex-col gap-1",
+                        isActive
+                          ? "bg-tape/30 border-ink text-ink paper-shadow-sm"
+                          : "bg-transparent border-transparent text-ink/85 hover:bg-paper hover:border-ink/30"
+                      )}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <MessageSquareText className="w-3.5 h-3.5 shrink-0 text-muted" />
+                        <span className="text-[12.5px] font-medium truncate">
+                          {t.title || "Untitled Dispatch"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] font-mono text-muted pl-5">
+                        <span>
+                          {t.turn_count} {t.turn_count === 1 ? "turn" : "turns"}
+                        </span>
+                        <span>{formatShortTime(t.updated_at)}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }
