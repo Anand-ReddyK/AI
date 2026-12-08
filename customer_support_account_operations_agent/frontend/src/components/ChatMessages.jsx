@@ -76,7 +76,7 @@ function SecurityPayloadDrawer({ turn }) {
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col items-end">
-      <CollapsibleTrigger className="inline-flex items-center gap-1.5 px-3 py-1 sketch-btn-radius bg-[#FEF08A]/70 border-[1.5px] border-ink text-ink font-display font-bold text-[15px] sketch-shadow-sm hover:bg-[#FEF08A] transition-all -rotate-[0.5deg]">
+      <CollapsibleTrigger className="inline-flex items-center gap-1.5 px-3 py-1 sketch-btn-radius bg-tag border-[1.5px] border-ink text-ink font-display font-bold text-[15px] sketch-shadow-sm hover:opacity-90 transition-all -rotate-[0.5deg]">
         <Lock className="w-3.5 h-3.5" />
         <span>What the AI saw</span>
         {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -184,9 +184,9 @@ function ToolCallSnippet({ tc }) {
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="bg-[#BFDBFE]/25 border-[1.5px] border-ink sketch-btn-radius overflow-hidden"
+      className="bg-tool-card border-[1.5px] border-ink sketch-btn-radius overflow-hidden"
     >
-      <CollapsibleTrigger className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-left hover:bg-[#BFDBFE]/40 transition-colors">
+      <CollapsibleTrigger className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-left hover:opacity-90 transition-colors">
         <span className="flex items-center gap-2 flex-wrap">
           <Wrench className="w-3.5 h-3.5 text-ink shrink-0" />
           <span className="font-mono text-[12px] font-semibold text-ink bg-paper border-[1.5px] border-ink px-2 py-0.5 sketch-btn-radius">
@@ -342,7 +342,7 @@ export default function ChatMessages({ turns, isStreaming }) {
           <div key={turn.id || `turn-${idx}`} className="flex flex-col gap-3">
             {/* User Message */}
             <div className="flex flex-col items-end gap-1.5">
-              <div className="max-w-full sm:max-w-[80%] bg-[#FEF08A]/40 border-2 border-ink sketch-btn-radius sketch-shadow-sm px-4 py-3 text-[16px] text-ink whitespace-pre-wrap break-words">
+              <div className="max-w-full sm:max-w-[80%] bg-user-card border-2 border-ink sketch-btn-radius sketch-shadow-sm px-4 py-3 text-[16px] text-ink whitespace-pre-wrap break-words">
                 <div className="font-display font-bold text-[15px] text-muted mb-0.5 tabular-nums">
                   You · #{idx + 1}
                 </div>
@@ -355,7 +355,7 @@ export default function ChatMessages({ turns, isStreaming }) {
             <div className="flex flex-col items-start">
               <div
                 className={cn(
-                  "w-full sm:max-w-[92%] sketch-btn-radius px-4 py-3.5 flex flex-col gap-3 sketch-shadow-sm bg-paper",
+                  "w-full sm:max-w-[92%] sketch-btn-radius px-4 py-3.5 flex flex-col gap-3 sketch-shadow-sm bg-agent-card",
                   blocked
                     ? "border-2 border-danger bg-[#FECDD3]/25"
                     : "border-2 border-ink"

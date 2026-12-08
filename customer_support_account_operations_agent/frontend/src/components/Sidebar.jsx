@@ -88,7 +88,7 @@ export default function Sidebar({
         )}
       >
         {/* Account Card */}
-        <div className="p-4 border-b-2 border-dashed border-ink/25 bg-sheet">
+        <div className="p-4 border-b-2 border-dashed border-ink/25 bg-user-card">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <span className="font-display font-bold text-[15px] text-muted">
               Signed in as
@@ -172,7 +172,7 @@ export default function Sidebar({
                     onSelectScenario(s.prompt);
                     onCloseMobile();
                   }}
-                  className="bg-paper border-[1.5px] border-ink text-ink sketch-btn-radius px-3 py-1 text-[14px] font-medium text-left transition-all hover:bg-[#FEF08A]/55 hover:-rotate-[0.8deg] hover-wobble sketch-shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="bg-chip border-[1.5px] border-ink text-ink sketch-btn-radius px-3 py-1 text-[14px] font-medium text-left transition-all hover:bg-tag hover:-rotate-[0.8deg] hover-wobble sketch-shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {s.label}
                 </button>
@@ -209,8 +209,8 @@ export default function Sidebar({
                       className={cn(
                         "w-full text-left sketch-btn-radius px-3 py-2 border-[1.5px] transition-all flex flex-col gap-1",
                         isActive
-                          ? "bg-[#FEF08A]/55 border-ink text-ink sketch-shadow-sm -rotate-[0.3deg]"
-                          : "bg-paper/70 border-ink/25 text-ink hover:bg-[#BFDBFE]/30 hover:border-ink"
+                          ? "bg-tag border-ink text-ink sketch-shadow-sm -rotate-[0.3deg]"
+                          : "bg-chip border-ink/30 text-ink hover:bg-tag hover:border-ink"
                       )}
                     >
                       <div className="flex items-center gap-2 min-w-0">

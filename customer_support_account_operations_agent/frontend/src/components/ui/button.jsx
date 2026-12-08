@@ -6,9 +6,9 @@ const VARIANT_CLASSES = {
   primary:
     "bg-accent text-[#FAFAF5] border-2 border-ink sketch-shadow-sm hover:bg-accent-hover hover:rotate-[0.8deg] hover:scale-[1.02] active:translate-y-[1px]",
   secondary:
-    "bg-paper text-ink border-2 border-ink sketch-shadow-sm hover:bg-[#FEF08A]/45 hover:-rotate-[0.6deg] hover:scale-[1.01] active:translate-y-[1px]",
+    "bg-chip text-ink border-2 border-ink sketch-shadow-sm hover:bg-tag hover:-rotate-[0.6deg] hover:scale-[1.01] active:translate-y-[1px]",
   ghost:
-    "bg-transparent text-ink border-2 border-transparent hover:bg-[#FEF08A]/35 hover:border-ink/40",
+    "bg-transparent text-ink border-2 border-transparent hover:bg-tag/60 hover:border-ink/40",
   danger:
     "bg-[#FEE2E2] text-danger border-2 border-danger sketch-shadow-sm hover:bg-[#FECACA] hover:rotate-[0.6deg]",
   ink:

@@ -11,7 +11,7 @@ export default function SystemPromptDrawer({ systemPromptPreview }) {
   return (
     <div className="sketch-box-dashed bg-paper/90 shrink-0 overflow-hidden">
       <Collapsible open={open} onOpenChange={setOpen}>
-        <CollapsibleTrigger className="w-full px-4 sm:px-5 py-2 flex items-center justify-between gap-3 text-left hover:bg-[#FEF08A]/25 transition-colors">
+        <CollapsibleTrigger className="w-full px-4 sm:px-5 py-2 flex items-center justify-between gap-3 text-left hover:bg-sheet transition-colors">
           <span className="flex items-center gap-2.5 min-w-0">
             <TapeTag wash="yellow" className="shrink-0" tilt={-0.6}>
               <ShieldAlert className="w-3.5 h-3.5" />

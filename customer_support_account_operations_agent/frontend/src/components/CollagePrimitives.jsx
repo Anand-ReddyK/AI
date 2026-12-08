@@ -13,9 +13,9 @@ export function TapeTag({
   ...props
 }) {
   const washMap = {
-    yellow: "bg-[#FEF08A]/70",
-    blue: "bg-[#BFDBFE]/65",
-    green: "bg-[#BBF7D0]/65",
+    yellow: "bg-tag",
+    blue: "bg-tool-card",
+    green: "bg-user-card",
     accent: "bg-accent text-[#FAFAF5]",
   };
 

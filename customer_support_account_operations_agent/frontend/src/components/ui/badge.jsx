@@ -2,7 +2,7 @@ import React from "react";
 import { cn } from "../../lib/utils.js";
 
 const BADGE_VARIANTS = {
-  tape: "bg-[#FEF08A]/75 text-ink border-ink",
+  tape: "bg-tag text-ink border-ink",
   ink: "bg-ink text-[#FAFAF5] border-ink",
   paper: "bg-paper text-ink border-ink/70",
   safe: "bg-[#BBF7D0]/75 text-safe border-safe",
