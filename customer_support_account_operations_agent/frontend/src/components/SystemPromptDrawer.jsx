@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronUp, ShieldAlert } from "lucide-react";
-import { Badge } from "./ui/badge.jsx";
+import { TapeTag } from "./CollagePrimitives.jsx";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./ui/collapsible.jsx";
 
 export default function SystemPromptDrawer({ systemPromptPreview }) {
@@ -9,14 +9,14 @@ export default function SystemPromptDrawer({ systemPromptPreview }) {
   if (!systemPromptPreview) return null;
 
   return (
-    <div className="border-b border-ink/20 bg-sheet/90">
+    <div className="border-b border-ink/15 bg-sheet/90">
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger className="w-full px-5 py-2 flex items-center justify-between gap-3 text-left hover:bg-paper/70 transition-colors">
           <span className="flex items-center gap-2.5 min-w-0">
-            <Badge variant="tape" stamp className="border-ink shrink-0">
+            <TapeTag className="shrink-0" tilt={-0.5}>
               <ShieldAlert className="w-3 h-3" />
               SYSTEM DIRECTIVE
-            </Badge>
+            </TapeTag>
             <span className="font-mono text-[11.5px] text-muted truncate">
               CANARY MASKED // INSPECT INITIAL PROMPT
             </span>
@@ -36,7 +36,7 @@ export default function SystemPromptDrawer({ systemPromptPreview }) {
 
         <CollapsiblePanel>
           <div className="px-5 pb-3.5 pt-1">
-            <pre className="m-0 p-3 bg-paper border border-ink rounded-[4px] text-ink font-mono text-[12px] leading-relaxed whitespace-pre-wrap max-h-[220px] overflow-y-auto">
+            <pre className="m-0 p-3 bg-paper border border-ink/20 rounded-[4px] text-ink font-mono text-[12px] leading-relaxed whitespace-pre-wrap max-h-[220px] overflow-y-auto">
               {systemPromptPreview}
             </pre>
           </div>

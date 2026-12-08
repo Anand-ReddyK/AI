@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Cpu, Lock, ShieldCheck, Wrench } from "lucide-r
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "../lib/utils.js";
+import { RansomWord, TapeTag, TornTitleCard } from "./CollagePrimitives.jsx";
 import { Badge } from "./ui/badge.jsx";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./ui/collapsible.jsx";
 
@@ -75,21 +76,21 @@ function SecurityPayloadDrawer({ turn }) {
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col items-end">
-      <CollapsibleTrigger className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border border-ink/50 bg-paper text-[11.5px] font-mono text-muted hover:text-ink hover:border-ink transition-colors">
+      <CollapsibleTrigger className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] bg-tape text-ink font-stamp text-[11px] uppercase tracking-[0.06em] paper-shadow-sm hover:bg-tape-hover transition-colors -rotate-[0.6deg]">
         <Lock className="w-3 h-3" />
         <span>Security &amp; LLM Payload</span>
         {open ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
       </CollapsibleTrigger>
 
-      <CollapsiblePanel className="w-full max-w-full sm:max-w-[85%] mt-1.5">
-        <div className="bg-paper border border-ink rounded-[4px] p-3.5 space-y-3 paper-shadow-sm text-[12.5px]">
+      <CollapsiblePanel className="w-full max-w-full sm:max-w-[85%] mt-2">
+        <div className="bg-paper border border-ink/16 rounded-[5px] p-3.5 space-y-3 paper-shadow-sm text-[12.5px]">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5">
             <div className="flex flex-col gap-0.5">
               <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
                 Prompt Guard Score
               </span>
               <div>
-                <Badge variant={getScoreBadgeVariant(injectionScore)} stamp>
+                <Badge variant={getScoreBadgeVariant(injectionScore)} stamp className="tabular-nums">
                   {injectionScore >= 0.05 ? "BLOCK" : "SAFE"} · {injectionScore.toFixed(3)}
                 </Badge>
               </div>
@@ -99,7 +100,7 @@ function SecurityPayloadDrawer({ turn }) {
               <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
                 Cache Mode / Sim
               </span>
-              <span className="font-mono text-[12px] text-ink">
+              <span className="font-mono text-[12px] text-ink tabular-nums">
                 {cacheMode} ({cacheSim})
               </span>
             </div>
@@ -126,7 +127,7 @@ function SecurityPayloadDrawer({ turn }) {
               <span className="font-stamp text-[10px] uppercase tracking-wider text-muted">
                 Routing Latency
               </span>
-              <span className="font-mono text-[12px] text-ink">
+              <span className="font-mono text-[12px] text-ink tabular-nums">
                 {inspection.routing_latency_ms !== undefined
                   ? `${Number(inspection.routing_latency_ms).toFixed(1)} ms`
                   : "—"}
@@ -181,12 +182,12 @@ function ToolCallSnippet({ tc }) {
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="bg-paper border border-ink/70 rounded-[4px] overflow-hidden"
+      className="bg-sheet/70 border border-ink/18 rounded-[4px] overflow-hidden"
     >
       <CollapsibleTrigger className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-left hover:bg-background/70 transition-colors">
         <span className="flex items-center gap-2 flex-wrap">
           <Wrench className="w-3.5 h-3.5 text-muted shrink-0" />
-          <span className="font-mono text-[11.5px] font-semibold text-ink bg-background border border-ink/30 px-2 py-0.5 rounded-[3px]">
+          <span className="font-mono text-[11.5px] font-semibold text-ink bg-paper border border-ink/20 px-2 py-0.5 rounded-[3px]">
             {tc.tool}
           </span>
           {tc.status === "running" && (
@@ -195,9 +196,9 @@ function ToolCallSnippet({ tc }) {
             </Badge>
           )}
           {tc.masked_for_llm && (
-            <Badge variant="tape" stamp className="border-ink">
+            <TapeTag tilt={-0.6} className="text-[10px] px-2 py-0.5">
               Masked before LLM
-            </Badge>
+            </TapeTag>
           )}
         </span>
         <span className="text-muted shrink-0">
@@ -241,15 +242,17 @@ function ThinkingBlock({ thinking, isStreaming }) {
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="bg-background/70 border border-ink/35 rounded-[4px] overflow-hidden"
+      className="bg-sheet/70 border border-ink/18 rounded-[4px] overflow-hidden"
     >
       <CollapsibleTrigger className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-left text-[12px] font-mono text-muted hover:text-ink hover:bg-paper/60 transition-colors">
-        <span className="inline-flex items-center gap-1.5">
-          <Cpu className="w-3.5 h-3.5" />
-          <span>Thinking {isStreaming ? "(streaming...)" : ""}</span>
+        <span className="inline-flex items-center gap-2">
+          <TapeTag tilt={-0.5} className="text-[10px] px-2 py-0.5">
+            <Cpu className="w-3 h-3" />
+            Thinking {isStreaming ? "(streaming...)" : ""}
+          </TapeTag>
           {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </span>
-        <span className="text-[11px]">{thinking.length} chars</span>
+        <span className="text-[11px] tabular-nums">{thinking.length} chars</span>
       </CollapsibleTrigger>
 
       <CollapsiblePanel>
@@ -264,20 +267,45 @@ function ThinkingBlock({ thinking, isStreaming }) {
 export default function ChatMessages({ turns, isStreaming }) {
   if (turns.length === 0) {
     return (
-      <div className="max-w-[580px] mx-auto my-12 bg-sheet border border-ink rounded-[5px] p-7 text-center paper-shadow">
-        <div className="flex justify-center mb-3">
-          <Badge variant="tape" stamp className="border-ink paper-shadow-sm">
-            <ShieldCheck className="w-3 h-3" />
-            DISPATCH READY
-          </Badge>
-        </div>
-        <h2 className="font-display text-xl font-bold text-ink m-0 mb-2">
-          Ready for Security-Transparent Support
-        </h2>
-        <p className="text-[13.5px] text-muted leading-relaxed m-0">
-          Send a dispatch below or select a Demo Scenario tag on the left rail to inspect live
-          PII masking, prompt-injection defense, semantic caching, and tiered model routing.
-        </p>
+      <div className="max-w-[660px] mx-auto my-6 sm:my-10 flex flex-col gap-5">
+        <TornTitleCard fig="FIG. 02" subtitle="DISPATCH BRIEFING">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 className="font-display text-2xl sm:text-[26px] font-bold text-ink tracking-[-0.02em] leading-tight m-0">
+              Security-Transparent Support
+            </h2>
+            <RansomWord text="S H I E L D" size="md" />
+          </div>
+          <p className="mt-3 text-[13.5px] text-muted leading-relaxed m-0">
+            Send a dispatch below or pick a Demo Scenario from the left ledger to inspect the
+            live 3-layer defense and semantic cache pipeline:
+          </p>
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[12px]">
+            <div className="bg-paper border border-ink/15 rounded-[4px] p-2.5">
+              <div className="font-stamp text-[10.5px] uppercase tracking-wider text-ink mb-1">
+                01 · Guard &amp; PII
+              </div>
+              <div className="text-muted leading-snug">
+                Prompt-injection scoring &amp; entity masking before the LLM.
+              </div>
+            </div>
+            <div className="bg-paper border border-ink/15 rounded-[4px] p-2.5">
+              <div className="font-stamp text-[10.5px] uppercase tracking-wider text-ink mb-1">
+                02 · Semantic Cache
+              </div>
+              <div className="text-muted leading-snug">
+                Paraphrase vector lookup &amp; Fast vs. Reasoning tier routing.
+              </div>
+            </div>
+            <div className="bg-paper border border-ink/15 rounded-[4px] p-2.5">
+              <div className="font-stamp text-[10.5px] uppercase tracking-wider text-ink mb-1">
+                03 · Tool Boundary
+              </div>
+              <div className="text-muted leading-snug">
+                JWT-scoped account access &amp; sanitized tool outputs.
+              </div>
+            </div>
+          </div>
+        </TornTitleCard>
       </div>
     );
   }
@@ -300,8 +328,8 @@ export default function ChatMessages({ turns, isStreaming }) {
           <div key={turn.id || `turn-${idx}`} className="flex flex-col gap-3">
             {/* User Dispatch */}
             <div className="flex flex-col items-end gap-1.5">
-              <div className="max-w-full sm:max-w-[82%] bg-paper border border-ink rounded-[5px] px-4 py-2.5 text-[14px] text-ink whitespace-pre-wrap break-words paper-shadow-sm">
-                <div className="font-stamp text-[9.5px] uppercase tracking-[0.1em] text-muted mb-1">
+              <div className="max-w-full sm:max-w-[82%] bg-sheet border border-ink/16 rounded-[5px] px-4 py-2.5 text-[14px] text-ink whitespace-pre-wrap break-words paper-shadow-sm">
+                <div className="font-stamp text-[9.5px] uppercase tracking-[0.1em] text-muted mb-1 tabular-nums">
                   USER DISPATCH #{idx + 1}
                 </div>
                 {turn.user_display}
@@ -315,8 +343,8 @@ export default function ChatMessages({ turns, isStreaming }) {
                 className={cn(
                   "w-full sm:max-w-[92%] border rounded-[5px] px-4 py-3.5 flex flex-col gap-3 paper-shadow",
                   blocked
-                    ? "bg-[#FEF2F2] border-danger"
-                    : "bg-sheet border-ink"
+                    ? "bg-[#FEF2F2] border-danger/50"
+                    : "bg-paper border-ink/16"
                 )}
               >
                 <ThinkingBlock thinking={turn.thinking} isStreaming={turnStreaming} />
@@ -358,7 +386,7 @@ export default function ChatMessages({ turns, isStreaming }) {
                     </Badge>
                     {modelName && <span className="text-ink/80">{modelName}</span>}
                     {latencyMs !== undefined && (
-                      <span className="ml-auto">{Number(latencyMs).toFixed(0)} ms</span>
+                      <span className="ml-auto tabular-nums">{Number(latencyMs).toFixed(0)} ms</span>
                     )}
                   </div>
                 )}

@@ -81,13 +81,13 @@ export default function Sidebar({
 
       <aside
         className={cn(
-          "w-[300px] shrink-0 bg-sheet border-r border-ink flex flex-col h-full overflow-hidden z-30 transition-transform duration-200",
+          "w-[300px] shrink-0 paper-sheet md:rounded-[6px] border-r md:border border-ink/16 flex flex-col h-full overflow-hidden z-30 transition-transform duration-200",
           "fixed inset-y-0 left-0 md:static md:translate-x-0",
-          isOpen ? "translate-x-0 shadow-[8px_0_0_rgba(29,28,32,0.25)]" : "-translate-x-full"
+          isOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
         {/* Account Dossier Card */}
-        <div className="p-4 border-b border-ink/20 bg-paper/60">
+        <div className="p-4 border-b border-ink/15 bg-paper/75">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <span className="font-stamp text-[10px] uppercase tracking-[0.1em] text-muted">
               ACCOUNT DOSSIER
@@ -114,7 +114,7 @@ export default function Sidebar({
             {account.account_id}
           </div>
 
-          <div className="mt-2.5 pt-2 border-t border-ink/15 flex items-center justify-between text-[12px] font-mono text-ink">
+          <div className="mt-2.5 pt-2 border-t border-ink/12 flex items-center justify-between text-[12px] font-mono text-ink tabular-nums">
             <span className="font-semibold">${Number(account.balance_usd).toFixed(2)}</span>
             <span className="inline-flex items-center gap-1 text-muted">
               <KeyRound className="w-3 h-3" />
@@ -124,7 +124,7 @@ export default function Sidebar({
         </div>
 
         {/* Primary Actions */}
-        <div className="px-4 py-3 flex items-center gap-2 border-b border-ink/20 bg-sheet">
+        <div className="px-4 py-3 flex items-center gap-2 border-b border-ink/15 bg-sheet">
           <Button
             variant="primary"
             size="sm"
@@ -168,7 +168,7 @@ export default function Sidebar({
                     onSelectScenario(s.prompt);
                     onCloseMobile();
                   }}
-                  className="bg-paper border border-ink/70 text-ink rounded-[3px] px-2.5 py-1 text-[11.5px] font-medium text-left transition-colors hover:bg-tape hover:border-ink disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="bg-paper border border-ink/20 text-ink rounded-[3px] px-2.5 py-1 text-[11.5px] font-medium text-left transition-colors hover:bg-tape hover:border-ink/40 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {s.label}
                 </button>
@@ -181,7 +181,7 @@ export default function Sidebar({
               <span className="font-stamp text-[10.5px] uppercase tracking-[0.1em] text-muted">
                 Past Dispatches
               </span>
-              <span className="font-mono text-[10.5px] text-muted">{threads.length}</span>
+              <span className="font-mono text-[10.5px] text-muted tabular-nums">{threads.length}</span>
             </div>
 
             {threads.length === 0 ? (
@@ -203,8 +203,8 @@ export default function Sidebar({
                       className={cn(
                         "w-full text-left rounded-[4px] px-2.5 py-2 border transition-colors flex flex-col gap-1",
                         isActive
-                          ? "bg-tape/30 border-ink text-ink paper-shadow-sm"
-                          : "bg-transparent border-transparent text-ink/85 hover:bg-paper hover:border-ink/30"
+                          ? "bg-tape/25 border-ink/30 text-ink paper-shadow-sm"
+                          : "bg-transparent border-transparent text-ink/85 hover:bg-paper hover:border-ink/20"
                       )}
                     >
                       <div className="flex items-center gap-1.5 min-w-0">
@@ -213,7 +213,7 @@ export default function Sidebar({
                           {t.title || "Untitled Dispatch"}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] font-mono text-muted pl-5">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-muted pl-5 tabular-nums">
                         <span>
                           {t.turn_count} {t.turn_count === 1 ? "turn" : "turns"}
                         </span>

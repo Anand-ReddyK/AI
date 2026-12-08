@@ -5,7 +5,7 @@ export function Card({ className, shadow = true, ...props }) {
   return (
     <div
       className={cn(
-        "bg-sheet border border-ink rounded-[5px] text-ink",
+        "bg-sheet border border-ink/16 rounded-[6px] text-ink",
         shadow && "paper-shadow",
         className
       )}

@@ -4,9 +4,9 @@ import { cn } from "../../lib/utils.js";
 
 const VARIANT_CLASSES = {
   primary:
-    "bg-tape text-ink border border-ink paper-shadow-sm hover:bg-tape-hover active:translate-x-[1px] active:translate-y-[1px] active:shadow-none",
+    "bg-tape text-ink border border-ink/25 paper-shadow-sm hover:bg-tape-hover active:translate-y-[0.5px]",
   secondary:
-    "bg-paper text-ink border border-ink/80 hover:bg-background active:translate-x-[0.5px] active:translate-y-[0.5px]",
+    "bg-paper text-ink border border-ink/20 hover:bg-background active:translate-y-[0.5px]",
   ghost:
     "bg-transparent text-ink border border-transparent hover:bg-ink/5 hover:border-ink/20",
   danger:

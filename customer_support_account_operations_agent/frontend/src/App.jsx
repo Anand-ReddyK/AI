@@ -10,11 +10,12 @@ import {
   setStoredAuth,
   streamChat,
 } from "./api.js";
+import CartographicBackdrop from "./components/CartographicBackdrop.jsx";
 import ChatMessages from "./components/ChatMessages.jsx";
+import { TapeTag } from "./components/CollagePrimitives.jsx";
 import LoginScreen from "./components/LoginScreen.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import SystemPromptDrawer from "./components/SystemPromptDrawer.jsx";
-import { Badge } from "./components/ui/badge.jsx";
 import { Button } from "./components/ui/button.jsx";
 
 export default function App() {
@@ -309,108 +310,110 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-full w-full overflow-hidden paper-board text-ink">
-      <Sidebar
-        account={auth.account}
-        accounts={accounts}
-        threads={threads}
-        activeThreadId={activeThreadId}
-        isStreaming={isStreaming}
-        isOpen={mobileSidebarOpen}
-        onCloseMobile={() => setMobileSidebarOpen(false)}
-        onNewChat={handleNewChat}
-        onSelectThread={handleSelectThread}
-        onSelectScenario={(prompt) => sendMessage(prompt)}
-        onLogout={handleLogout}
-      />
+    <div className="relative flex h-full w-full overflow-hidden paper-board text-ink md:p-3 lg:p-5">
+      <CartographicBackdrop variant="workspace" />
 
-      <main className="flex-1 min-w-0 flex flex-col h-full relative">
-        {/* Editorial Dispatch Topbar */}
-        <header className="flex items-center justify-between gap-3 px-5 py-2.5 border-b border-ink bg-sheet">
-          <div className="flex items-center gap-3 min-w-0">
-            <Button
-              variant="secondary"
-              size="sm"
-              className="md:hidden px-2 py-1.5"
-              onClick={() => setMobileSidebarOpen((v) => !v)}
-              aria-label="Open menu"
-            >
-              <Menu className="w-4 h-4" />
-            </Button>
+      <div className="relative z-10 flex flex-1 min-w-0 h-full overflow-hidden md:gap-4">
+        <Sidebar
+          account={auth.account}
+          accounts={accounts}
+          threads={threads}
+          activeThreadId={activeThreadId}
+          isStreaming={isStreaming}
+          isOpen={mobileSidebarOpen}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+          onNewChat={handleNewChat}
+          onSelectThread={handleSelectThread}
+          onSelectScenario={(prompt) => sendMessage(prompt)}
+          onLogout={handleLogout}
+        />
 
-            <Badge variant="tape" stamp className="border-ink paper-shadow-sm shrink-0">
-              FIG. 08 // SUPPORT DESK
-            </Badge>
+        <main className="flex-1 min-w-0 flex flex-col h-full relative paper-sheet md:rounded-[6px] overflow-hidden">
+          {/* Editorial Dispatch Topbar */}
+          <header className="flex items-center justify-between gap-3 px-5 py-3 border-b border-ink/16 bg-paper/85">
+            <div className="flex items-center gap-3 min-w-0">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="md:hidden px-2 py-1.5"
+                onClick={() => setMobileSidebarOpen((v) => !v)}
+                aria-label="Open menu"
+              >
+                <Menu className="w-4 h-4" />
+              </Button>
 
-            <h1 className="font-display font-bold text-[16px] text-ink truncate m-0">
-              Security-Transparent Support Console
-            </h1>
-          </div>
+              <TapeTag className="shrink-0">FIG. 08 // SUPPORT DESK</TapeTag>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {activeThreadId ? (
-              <span className="font-mono text-[11px] px-2 py-0.5 bg-paper border border-ink/30 rounded-[3px] text-muted hidden sm:inline-block">
-                {activeThreadId}
-              </span>
-            ) : (
-              <span className="font-stamp text-[10.5px] uppercase tracking-wider text-muted hidden sm:inline-block">
-                {auth.account.account_id}
-              </span>
-            )}
-          </div>
-        </header>
-
-        <SystemPromptDrawer systemPromptPreview={systemPromptPreview} />
-
-        {/* Scrollable Dispatch Feed */}
-        <div className="flex-1 overflow-y-auto px-5 py-5" ref={chatScrollRef}>
-          {chatError && (
-            <div className="max-w-[880px] mx-auto mb-4 bg-[#FEE2E2] border border-danger text-danger px-3.5 py-2.5 rounded-[4px] text-[13px] font-medium">
-              {chatError}
+              <h1 className="font-display font-bold text-[17px] text-ink tracking-[-0.015em] truncate m-0">
+                Security-Transparent Support Console
+              </h1>
             </div>
-          )}
-          <ChatMessages turns={turns} isStreaming={isStreaming} />
-        </div>
 
-        {/* Composer */}
-        <div className="px-5 py-3.5 border-t border-ink bg-sheet">
-          <form
-            className="max-w-[880px] mx-auto flex gap-2.5 items-end"
-            onSubmit={handleFormSubmit}
-          >
-            <textarea
-              className="flex-1 resize-none min-h-[44px] max-h-[140px] bg-paper border border-ink rounded-[4px] text-ink placeholder:text-muted/70 px-3.5 py-2.5 text-[14px] leading-snug outline-none focus:ring-2 focus:ring-tape/60 disabled:opacity-60"
-              rows={1}
-              placeholder="Ask about policies, your account, or test a security scenario..."
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              onKeyDown={handleTextareaKeyDown}
-              disabled={isStreaming}
-            />
-            {isStreaming ? (
-              <Button
-                type="button"
-                variant="danger"
-                onClick={handleStopStreaming}
-                className="h-[44px] px-4 shrink-0"
-              >
-                <Square className="w-3.5 h-3.5 fill-current" />
-                <span>Stop</span>
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={!inputText.trim()}
-                className="h-[44px] px-4 shrink-0"
-              >
-                <span>Send</span>
-                <Send className="w-3.5 h-3.5" />
-              </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              {activeThreadId ? (
+                <span className="font-mono text-[11px] px-2 py-0.5 bg-sheet border border-ink/16 rounded-[3px] text-muted tabular-nums hidden sm:inline-block">
+                  {activeThreadId}
+                </span>
+              ) : (
+                <span className="font-mono text-[11px] uppercase tracking-wider text-muted tabular-nums hidden sm:inline-block">
+                  {auth.account.account_id}
+                </span>
+              )}
+            </div>
+          </header>
+
+          <SystemPromptDrawer systemPromptPreview={systemPromptPreview} />
+
+          {/* Scrollable Dispatch Feed */}
+          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5" ref={chatScrollRef}>
+            {chatError && (
+              <div className="max-w-[880px] mx-auto mb-4 bg-[#FEE2E2] border border-danger/50 text-danger px-3.5 py-2.5 rounded-[4px] text-[13px] font-medium">
+                {chatError}
+              </div>
             )}
-          </form>
-        </div>
-      </main>
+            <ChatMessages turns={turns} isStreaming={isStreaming} />
+          </div>
+
+          {/* Composer */}
+          <div className="px-4 sm:px-6 py-3.5 border-t border-ink/16 bg-paper/90">
+            <form
+              className="max-w-[880px] mx-auto flex gap-2.5 items-end"
+              onSubmit={handleFormSubmit}
+            >
+              <textarea
+                className="flex-1 resize-none min-h-[44px] max-h-[140px] bg-paper border border-ink/25 rounded-[4px] text-ink placeholder:text-muted/75 px-3.5 py-2.5 text-[14px] leading-snug outline-none transition-colors focus:border-ink focus:ring-2 focus:ring-tape/50 disabled:opacity-60"
+                rows={1}
+                placeholder="Ask about policies, your account, or test a security scenario..."
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                onKeyDown={handleTextareaKeyDown}
+                disabled={isStreaming}
+              />
+              {isStreaming ? (
+                <Button
+                  type="button"
+                  variant="danger"
+                  onClick={handleStopStreaming}
+                  className="h-[44px] px-4 shrink-0"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                  <span>Stop</span>
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={!inputText.trim()}
+                  className="h-[44px] px-4 shrink-0"
+                >
+                  <span>Send</span>
+                  <Send className="w-3.5 h-3.5" />
+                </Button>
+              )}
+            </form>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
