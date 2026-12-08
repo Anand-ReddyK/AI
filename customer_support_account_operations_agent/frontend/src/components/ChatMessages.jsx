@@ -1,4 +1,19 @@
 import React, { useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
+const MARKDOWN_COMPONENTS = {
+  table: ({ children }) => (
+    <div className="markdown-table-wrap">
+      <table>{children}</table>
+    </div>
+  ),
+  a: ({ href, children, ...props }) => (
+    <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
+      {children}
+    </a>
+  ),
+};
 
 function formatJsonOrText(value) {
   if (value === null || value === undefined) return "";
@@ -249,7 +264,16 @@ export default function ChatMessages({ turns, isStreaming }) {
                 )}
 
                 <div className="assistant-text">
-                  {turn.assistant_display}
+                  {turn.assistant_display && (
+                    <div className="markdown-body">
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        components={MARKDOWN_COMPONENTS}
+                      >
+                        {turn.assistant_display}
+                      </ReactMarkdown>
+                    </div>
+                  )}
                   {turnStreaming && <span className="streaming-cursor" />}
                   {turnStreaming && !turn.assistant_display && !turn.thinking && (
                     <span style={{ color: "var(--text-muted)" }}>Processing turn...</span>
