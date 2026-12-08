@@ -330,3 +330,31 @@ class ChatHistoryStore:
             system_prompt_preview=conv_row["system_prompt_preview"],
             turns=turns,
         )
+
+    def delete_thread(self, thread_id: str, account_id: str) -> bool:
+        """Deletes a thread and its turns if owned by account_id, or returns False if missing."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT account_id FROM conversations WHERE thread_id = ?",
+                (thread_id,),
+            )
+            row = cursor.fetchone()
+            if row is None:
+                return False
+
+            if row["account_id"] != account_id:
+                raise PermissionError(
+                    f"Thread '{thread_id}' belongs to a different account."
+                )
+
+            cursor.execute(
+                "DELETE FROM conversation_turns WHERE thread_id = ?",
+                (thread_id,),
+            )
+            cursor.execute(
+                "DELETE FROM conversations WHERE thread_id = ?",
+                (thread_id,),
+            )
+            conn.commit()
+            return True

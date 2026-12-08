@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeftRight, FilePlus2, KeyRound, MessageSquareText, X } from "lucide-react";
+import { ArrowLeftRight, FilePlus2, KeyRound, MessageSquareText, Trash2, X } from "lucide-react";
 import { cn } from "../lib/utils.js";
 import { MarginNote } from "./CollagePrimitives.jsx";
 import { Badge } from "./ui/badge.jsx";
@@ -35,6 +35,7 @@ export default function Sidebar({
   onCloseMobile,
   onNewChat,
   onSelectThread,
+  onDeleteThread,
   onSelectScenario,
   onLogout,
 }) {
@@ -199,33 +200,50 @@ export default function Sidebar({
                 {threads.map((t) => {
                   const isActive = t.thread_id === activeThreadId;
                   return (
-                    <button
+                    <div
                       key={t.thread_id}
-                      type="button"
-                      onClick={() => {
-                        onSelectThread(t.thread_id);
-                        onCloseMobile();
-                      }}
                       className={cn(
-                        "w-full text-left sketch-btn-radius px-3 py-2 border-[1.5px] transition-all flex flex-col gap-1",
+                        "w-full sketch-btn-radius border-[1.5px] transition-all flex items-center gap-1",
                         isActive
                           ? "bg-tag border-ink text-ink sketch-shadow-sm -rotate-[0.3deg]"
                           : "bg-chip border-ink/30 text-ink hover:bg-tag hover:border-ink"
                       )}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <MessageSquareText className="w-3.5 h-3.5 shrink-0 text-muted" />
-                        <span className="text-[14.5px] font-medium truncate">
-                          {t.title || "Untitled chat"}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11.5px] font-mono text-muted pl-5 tabular-nums">
-                        <span>
-                          {t.turn_count} {t.turn_count === 1 ? "turn" : "turns"}
-                        </span>
-                        <span>{formatShortTime(t.updated_at)}</span>
-                      </div>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectThread(t.thread_id);
+                          onCloseMobile();
+                        }}
+                        className="flex-1 min-w-0 text-left px-3 py-2 flex flex-col gap-1"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <MessageSquareText className="w-3.5 h-3.5 shrink-0 text-muted" />
+                          <span className="text-[14.5px] font-medium truncate">
+                            {t.title || "Untitled chat"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[11.5px] font-mono text-muted pl-5 tabular-nums">
+                          <span>
+                            {t.turn_count} {t.turn_count === 1 ? "turn" : "turns"}
+                          </span>
+                          <span>{formatShortTime(t.updated_at)}</span>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Delete thread"
+                        title="Delete thread"
+                        disabled={isStreaming && isActive}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteThread(t.thread_id);
+                        }}
+                        className="shrink-0 p-2 mr-1 rounded text-muted hover:text-danger transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   );
                 })}
               </div>

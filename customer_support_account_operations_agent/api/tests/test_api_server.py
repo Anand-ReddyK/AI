@@ -455,3 +455,42 @@ def test_sse_stream_blocked_injection(api_client: TestClient):
 
     final_payload = dict(events)["message:final"]
     assert "legitimate HubSpot billing" in final_payload["display_response"]
+
+
+def test_delete_thread_auth_bola_and_cleanup(api_client: TestClient):
+    thread_id = "thread_delete_1"
+
+    # Unauthenticated request must fail with 401
+    assert api_client.delete(f"/api/threads/{thread_id}").status_code == 401
+
+    pro_token = api_client.post(
+        "/api/auth/login", json={"account_identifier": "acc_pro_202"}
+    ).json()["access_token"]
+    free_token = api_client.post(
+        "/api/auth/login", json={"account_identifier": "alice.green@startup.io"}
+    ).json()["access_token"]
+
+    pro_headers = {"Authorization": f"Bearer {pro_token}"}
+    free_headers = {"Authorization": f"Bearer {free_token}"}
+
+    # Pro creates a thread via SSE stream
+    stream_resp = api_client.post(
+        "/api/chat/stream",
+        headers=pro_headers,
+        json={"thread_id": thread_id, "message": "What is your refund policy?"},
+    )
+    assert stream_resp.status_code == 200
+
+    # Cross-account delete returns 403
+    assert api_client.delete(f"/api/threads/{thread_id}", headers=free_headers).status_code == 403
+
+    # Owner delete returns 200
+    del_resp = api_client.delete(f"/api/threads/{thread_id}", headers=pro_headers)
+    assert del_resp.status_code == 200
+    assert del_resp.json() == {"status": "deleted", "thread_id": thread_id}
+
+    # Deleting again returns 404, and thread is gone from GET /api/threads
+    assert api_client.delete(f"/api/threads/{thread_id}", headers=pro_headers).status_code == 404
+    assert api_client.get(f"/api/threads/{thread_id}", headers=pro_headers).status_code == 404
+    listed_ids = [t["thread_id"] for t in api_client.get("/api/threads", headers=pro_headers).json()]
+    assert thread_id not in listed_ids

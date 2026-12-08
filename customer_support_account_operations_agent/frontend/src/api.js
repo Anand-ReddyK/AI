@@ -70,6 +70,15 @@ export async function fetchThreadDetail(token, threadId) {
   return res.json();
 }
 
+export async function deleteThread(token, threadId) {
+  const res = await fetch(`/api/threads/${encodeURIComponent(threadId)}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw await parseError(res);
+  return res.json();
+}
+
 function parseSseFrame(rawFrame) {
   const lines = rawFrame.split(/\r?\n/);
   let eventName = "message";

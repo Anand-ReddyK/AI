@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Menu, Send, Square } from "lucide-react";
 import {
   clearStoredAuth,
+  deleteThread,
   fetchAccounts,
   fetchThreadDetail,
   fetchThreads,
@@ -141,6 +142,26 @@ export default function App() {
         handleLogout();
       } else {
         setChatError(err.message || "Failed to load conversation.");
+      }
+    }
+  };
+
+  const handleDeleteThread = async (threadId) => {
+    if (!auth?.token || (isStreaming && threadId === activeThreadId)) return;
+    setChatError("");
+    try {
+      await deleteThread(auth.token, threadId);
+      setThreads((prev) => prev.filter((t) => t.thread_id !== threadId));
+      if (threadId === activeThreadId) {
+        setActiveThreadId(null);
+        setSystemPromptPreview("");
+        setTurns([]);
+      }
+    } catch (err) {
+      if (err.status === 401) {
+        handleLogout();
+      } else {
+        setChatError(err.message || "Failed to delete conversation.");
       }
     }
   };
@@ -328,6 +349,7 @@ export default function App() {
           onCloseMobile={() => setMobileSidebarOpen(false)}
           onNewChat={handleNewChat}
           onSelectThread={handleSelectThread}
+          onDeleteThread={handleDeleteThread}
           onSelectScenario={(prompt) => sendMessage(prompt)}
           onLogout={handleLogout}
         />

@@ -184,6 +184,36 @@ def test_chat_history_store_cross_account_permission_error(tmp_path):
         store.get_thread("thread-a1", "acc_pro_202")
 
 
+def test_chat_history_store_delete_thread(tmp_path):
+    db_path = tmp_path / "chat_history.db"
+    store = ChatHistoryStore(db_path=db_path)
+
+    store.append_turn(
+        thread_id="thread-del-1",
+        account_id="acc_free_101",
+        user_display="Hello",
+        assistant_display="Hi there!",
+    )
+
+    assert store.delete_thread("does-not-exist", "acc_free_101") is False
+
+    with pytest.raises(PermissionError):
+        store.delete_thread("thread-del-1", "acc_pro_202")
+
+    assert store.delete_thread("thread-del-1", "acc_free_101") is True
+    assert store.get_thread("thread-del-1", "acc_free_101") is None
+    assert store.list_threads("acc_free_101") == []
+    assert store.delete_thread("thread-del-1", "acc_free_101") is False
+
+    conn = sqlite3.connect(str(db_path))
+    turns_left = conn.execute(
+        "SELECT COUNT(*) FROM conversation_turns WHERE thread_id = ?",
+        ("thread-del-1",),
+    ).fetchone()[0]
+    conn.close()
+    assert turns_left == 0
+
+
 def test_redact_credentials_for_storage_regex_and_presidio(tmp_path):
     raw_msg = (
         "Hi, I am Alice Green. My card is 4242-4242-4242-4242 "

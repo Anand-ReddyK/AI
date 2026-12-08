@@ -243,6 +243,34 @@ def create_app(
             raise HTTPException(status_code=404, detail="Thread not found.")
         return detail
 
+    @app.delete("/api/threads/{thread_id}")
+    async def delete_thread(
+        thread_id: str,
+        request: Request,
+        account_id: str = Depends(get_current_account_id),
+    ) -> dict[str, str]:
+        store: ChatHistoryStore = request.app.state.chat_store
+        try:
+            deleted = store.delete_thread(thread_id, account_id)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Thread not found.")
+
+        checkpointer = getattr(request.app.state, "checkpointer", None)
+        if checkpointer is not None and hasattr(checkpointer, "adelete_thread"):
+            try:
+                await checkpointer.adelete_thread(thread_id)
+            except Exception as exc:
+                logger.warning(
+                    "Best-effort checkpointer cleanup failed for thread %s: %s",
+                    thread_id,
+                    exc,
+                )
+
+        return {"status": "deleted", "thread_id": thread_id}
+
     @app.post("/api/chat/stream")
     async def chat_stream(
         req: ChatStreamRequest,
