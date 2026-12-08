@@ -1,7 +1,15 @@
-import React from "react";
+import React, { useState } from "react";
 import { ArrowLeftRight, FilePlus2, KeyRound, MessageSquareText, Trash2, X } from "lucide-react";
 import { cn } from "../lib/utils.js";
 import { MarginNote } from "./CollagePrimitives.jsx";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "./ui/alert-dialog.jsx";
 import { Badge } from "./ui/badge.jsx";
 import { Button } from "./ui/button.jsx";
 
@@ -39,6 +47,7 @@ export default function Sidebar({
   onSelectScenario,
   onLogout,
 }) {
+  const [pendingDeleteThread, setPendingDeleteThread] = useState(null);
   const targetBolaAccount = pickOtherAccountId(account?.account_id, accounts);
 
   const scenarios = [
@@ -237,7 +246,7 @@ export default function Sidebar({
                         disabled={isStreaming && isActive}
                         onClick={(e) => {
                           e.stopPropagation();
-                          onDeleteThread(t.thread_id);
+                          setPendingDeleteThread(t);
                         }}
                         className="shrink-0 p-2 mr-1 rounded text-muted hover:text-danger transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                       >
@@ -251,6 +260,47 @@ export default function Sidebar({
           </section>
         </div>
       </aside>
+
+      <AlertDialog
+        open={Boolean(pendingDeleteThread)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteThread(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this dispatch?</AlertDialogTitle>
+          </AlertDialogHeader>
+          <AlertDialogDescription>
+            Are you sure? This permanently removes &ldquo;
+            {pendingDeleteThread?.title || "Untitled chat"}&rdquo; and its checkpointed history.
+          </AlertDialogDescription>
+          <AlertDialogFooter>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setPendingDeleteThread(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              className="bg-[#991B1B] text-[#FAF8F3] border-[#991B1B] hover:bg-[#7F1D1D]"
+              onClick={() => {
+                if (pendingDeleteThread) {
+                  onDeleteThread(pendingDeleteThread.thread_id);
+                }
+                setPendingDeleteThread(null);
+              }}
+            >
+              Delete Dispatch
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
