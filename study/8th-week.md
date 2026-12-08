@@ -1,0 +1,256 @@
+# Proposed Week 8 Execution Roadmap: Conversational Agent, FastAPI Streaming UI & Portfolio Polish
+
+Welcome to Week 8: **Full-Stack Conversational Streaming, Security Transparency & Portfolio Packaging**.
+
+In Week 7, we built and hardened the **Enterprise Customer Support & Account Operations Agent** (`customer_support_account_operations_agent/`)—layering Langfuse distributed tracing (7.1), LLM-as-a-Judge CI regression gating (7.2), an OWASP LLM Top 10 security perimeter with local Presidio PII masking + Prompt Guard 2 + deterministic `ActionGuard` (7.3), and a Qdrant `SemanticCache` + `gemini-decision-1` tiered model router (7.4/7.5).
+
+However, the Milestone 7.5 agent still has **three critical gaps** between a CLI benchmark script and a **resume-grade, full-stack AI product**:
+1. **Single-Turn Only**: It compiles without a LangGraph checkpointer, re-routes every message independently (destroying multi-turn prefix KV caches), and short-circuits cache hits directly to `END` (which breaks Turn 2+ conversational context).
+2. **Terminal-Only & Opaque Security**: There is no FastAPI streaming backend or web chat UI, and an external reviewer/interviewer cannot visually verify that PII (`[CREDIT_CARD_1]`, `[API_KEY_1]`) was stripped *before* reaching the cloud LLM.
+3. **Unorganized Portfolio Surface**: The root `README.md` contains a single line (`# AI`), `requirements.txt` is missing Week 7–8 dependencies, and the foundational Weeks 1–6 labs lack per-folder documentation explaining how earlier components (like `hybrid_rag/`) feed into the capstone.
+
+> **Scope Note (Deliberate Exclusion of Fine-Tuning):** Per industry reality (most production support/RAG teams ship prompt + retrieval + guardrail architectures rather than maintaining custom model weights), Week 8 stops at a polished **Conversational Agent + FastAPI SSE Streaming Backend + Security-Transparent Frontend + Complete Documentation**, rather than detouring into LoRA fine-tuning.
+
+---
+
+## Week 8 Execution Architecture (3 Milestones)
+
+```mermaid
+flowchart TD
+    subgraph M8_1["Milestone 8.1: Conversational Multi-Turn Upgrade"]
+        Conv["Checkpointed LangGraph Threading\n+ Sticky KV-Cache Routing\n+ Turn-Aware Semantic Cache (Turn 1 vs Turn 2+)\n+ Per-Turn Security Audit Snapshot"]
+    end
+
+    subgraph M8_2["Milestone 8.2: FastAPI SSE Streaming + Frontend UI"]
+        API["FastAPI Lifespan + SSE Endpoint (/api/chat/stream)\n+ Thread & Account Switcher APIs"]
+        UI["Chat Frontend\n(Live Streaming, Tool Badges, & Per-Message\n'Stripped LLM Payload' Security Inspector)"]
+        API <--> UI
+    end
+
+    subgraph M8_3["Milestone 8.3: Portfolio Polish & Documentation"]
+        Docs["Capstone-First Root README.md\n+ Per-Folder Module READMEs\n+ Dependency & Hygiene Cleanup"]
+    end
+
+    M8_1 --> M8_2 --> M8_3
+```
+
+---
+
+## Milestone 8.1: Conversational Multi-Turn Support Agent (`customer_support_account_operations_agent/`)
+
+Upgrade `optimized_support_agent.py` from a stateless single-turn runner into a **thread-persistent, KV-cache-aware conversational agent** without weakening any security or policy guarantee.
+
+### The Problem (Why Milestone 7.5 Breaks in Multi-Turn Chat):
+1. **No Thread Persistence**: `workflow.compile()` has no checkpointer, so `messages`, `pii_vault`, and active tier state vanish after each `invoke()`.
+2. **Per-Turn Routing Causes KV-Cache Thrashing**: Calling `gemini-decision-1` on every turn and switching `REASONING` $\to$ `FAST` mid-conversation invalidates the provider's prefix KV cache, forcing a full cold prefill over the entire accumulated chat history while adding unnecessary router latency.
+3. **Direct Cache Exit & Write-Back Break Turn 2+**:
+   - *Turn 2+ Direct Hit Failure*: Returning a cached Turn-1 FAQ verbatim when the user asks *"Does that apply to Pro too?"* ignores prior context.
+   - *Turn 2+ Cache Poisoning*: Caching a context-dependent Turn-2 answer under Turn 2's phrasing leaks stale/wrong assumptions to future unrelated users.
+4. **Latent Multi-Turn Security & KV-Cache Bugs in Milestone 7.5**:
+   - `output_firewall_node` overwrites `AIMessage` in `state["messages"]` with PII-*restored* text (turning `[PERSON_1]` back into `"Alice Smith"`), which would leak restored PII back to the LLM on Turn 2+.
+   - `get_customer_account` returns customer `Name` and `Email` inside `ToolMessage` without Presidio masking.
+   - Re-masking historical messages on the fly per turn wastes compute and risks placeholder/text drift that invalidates the entire **KV-cache prefix**.
+   - `output_firewall_node` currently scans *all* `state["messages"]` for `STATEFUL_TOOL_NAMES`; in multi-turn chat, a stateful lookup on Turn 1 permanently flags Turn 2+ as stateful.
+   - `_clone_masker_with_fresh_vault` (imported by Milestone 7.5 from `hardened_support_agent.py`) resets `session_masker.counters = {}`, which risks overwriting `[EMAIL_ADDRESS_1]` from Turn 1 when a second email appears on Turn 2.
+   - Generating a fresh `CanaryTokenGuard` secret per turn would mutate `SystemMessage` at index 0 every turn, busting prompt/prefix caching.
+
+### The Solution (Conversational Invariants & Optimization Boundaries):
+
+#### 1. LangGraph Checkpointing & Session-Pinned State (`ConversationalSupportState`)
+- Compile the graph with a persistent checkpointer (`SqliteSaver` backed by SQLite, or `MemorySaver` in unit tests) keyed by `thread_id`.
+- Track `turn_count`, `sticky_tier` (`"" | "FAST" | "REASONING"`), `session_canary`, `display_response`, and a structured `turn_inspection` payload for the UI.
+- Implement a local multi-turn vault-cloning helper in the new conversational agent (seeding `counters` from existing `pii_vault` keys) rather than modifying `hardened_support_agent.py`, and inspect only messages generated *after the latest `HumanMessage`* in `output_firewall_node`.
+- Pin the `CanaryTokenGuard` token once per thread so `SystemMessage` remains byte-identical across all turns (preserving provider prompt/KV caching).
+
+#### 2. Monotonic Sticky Routing (When to Stop Routing)
+```mermaid
+flowchart TD
+    Turn["Incoming Turn"] --> CheckSticky{"sticky_tier == 'REASONING'?"}
+    CheckSticky -- "YES" --> SkipRouter["Skip gemini-decision-1 (0ms, $0)\nKeep REASONING + Warm KV Cache"]
+    CheckSticky -- "NO (Turn 1 or currently FAST)" --> Route["Run TieredModelRouter\n(with conversation_context on Turn 2+)"]
+    Route -- "FAST" --> KeepFast["Run FAST Tier\n(sticky_tier = 'FAST')"]
+    Route -- "REASONING" --> Latch["Latch sticky_tier = 'REASONING'\nNever downgrade in this thread"]
+```
+- **Rule**: Escalate `FAST` $\to$ `REASONING` if needed, **never** downgrade `REASONING` $\to$ `FAST` within the same conversation. Once latched to `REASONING`, stop invoking `gemini-decision-1` for the rest of the thread.
+
+#### 3. Turn-Aware Semantic Cache Policy (When to Lookup, Hint, or Skip)
+Optimization hits a natural ceiling in multi-turn conversations because turns depend on thread state. Handle Turn 1 and Turn 2+ explicitly:
+
+| Turn | Semantic Cache Lookup | On Hit Behavior | Cache Write-Back |
+| :--- | :--- | :--- | :--- |
+| **Turn 1** (`turn_count == 1`, non-volatile) | **Yes** | **Direct Exit** (`output_firewall` $\to$ `END`) in `<15 ms`, `$0.00` LLM cost | **Yes** (only if unblocked, non-volatile, and zero stateful tools used) |
+| **Turn 2+** (`turn_count >= 2`, non-volatile) | **Optional Reference Lookup** | **Cache-as-Context Hint (RAG Bypass)**: Do *not* short-circuit. Inject `<cached_reference>` into the active LLM call instructing it to use/adapt the verified answer *if* relevant to the thread, or ignore it and call tools | **Never** (prevents polluting global cache with context-dependent Turn 2+ answers) |
+| **Any Volatile Turn** (`acc_...`, PII tokens, balance/refund/key queries) | **Bypass** | Normal agent + guarded tool execution | **Never** |
+
+- **Why this bottleneck is real**: On Turn 2+, you cannot achieve `$0.00` LLM cost or `<15 ms` TTFT because the LLM still needs to synthesize against conversation history. However, `<cached_reference>` injection still saves the expensive **Hybrid BM25 + Cross-Encoder Reranker** tool round-trip when a user asks a new standalone policy question mid-conversation.
+
+#### 4. Masked-at-Rest History & Dual-Channel Output (Zero Turn 2+ Leaks + Stable KV Prefixes)
+Every message stored inside LangGraph `state["messages"]` (and persisted in SQLite checkpoints) is masked **once** at entry and kept **byte-immutable** in masked form across all future turns—never re-masked on the fly:
+- **User Messages (`HumanMessage`)**: Masked and `<untrusted_user_input>`-sandboxed once in `input_firewall_node`, overwriting the raw message in `state["messages"]` by `id`. Prior user turns are never re-processed.
+- **Tool Outputs (`ToolMessage`)**: Add a `tool_firewall_node` right after `ToolNode` that runs `PresidioPIIMasker` **only on stateful account tool outputs** (`get_customer_account`, `issue_refund`, `rotate_api_key`), masking customer `Name` and `Email` once by `ToolMessage.id` before returning to `agent_node`. (`search_billing_policy` is skipped so public HubSpot ToS proper nouns are never mis-tagged.)
+- **Assistant Messages (`AIMessage`) — Dual-Channel Output**: Keep `AIMessage` in `state["messages"]` in its **masked placeholder form** (only modifying on Canary leak detection) so the full `System + Human + AI + Tool` prefix sent to the LLM remains stable for **KV-cache hits** and never leaks restored PII on Turn 2+. Write the PII-restored, credential-redacted text to `display_response` (and `turn_inspection`) for UI streaming and thread history rendering.
+
+#### 5. Security & Policy Continuity + Inspection Snapshot
+- **Unchanged Security Perimeter**: Every single turn (Turn 1 and Turn 2+) passes through `PresidioPIIMasker` $\to$ `TextNormalizer` $\to$ `PromptInjectionClassifier` $\to$ `DelimiterSandbox` (`<untrusted_user_input>`) $\to$ `ActionGuard` $\to$ `CanaryTokenGuard` $\to$ PII restoration (`display_response`).
+- **Classifier Scope (New Incoming Message Only)**: Call `PromptInjectionClassifier` (`meta-llama/llama-prompt-guard-2-86m`) **only on the latest normalized `HumanMessage`**, never on the full multi-turn history or policy `ToolMessage`s. Sending old turns + long ToS chunks dilutes injection signals, risks truncating the newest prompt, and breaks the single-turn `0.05` calibration; multi-turn split/crescendo persuasion is mitigated structurally by `<untrusted_user_input>` sandboxing, `CanaryTokenGuard`, and deterministic `ActionGuard` rules.
+- **UI Audit Snapshot (`turn_inspection`)**: Record per turn:
+  - `masked_normalized_text` (local PII stripped, before XML wrapping)
+  - `sandboxed_llm_input` (exact `<untrusted_user_input>` payload transmitted to the LLM)
+  - `masked_tool_outputs` (sanitized account `ToolMessage` payloads sent to the LLM)
+  - `display_response` (final PII-restored, credential-redacted answer shown to the user)
+  - `pii_entities_masked` (entity type counts only, never raw secrets)
+  - `injection_score`, `security_blocked`, `blocked_reason`
+  - `cache_mode` (`DIRECT_HIT | REFERENCE_HINT | MISS | BYPASSED_BLOCKED | BYPASSED_VOLATILE`), `cache_similarity`, `cache_latency_ms`
+  - `selected_tier`, `sticky_tier`, `routing_skipped_reason`, `selected_model`, `routing_latency_ms`
+
+### Hands-on Task:
+1. Update [`agents/state.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/agents/state.py) with `ConversationalSupportState` (adding `turn_count`, `sticky_tier`, `session_canary`, `cache_mode`, `cached_reference`, `display_response`, and `turn_inspection`).
+2. Leave `hardened_support_agent.py` (Milestone 7.3) and `optimized_support_agent.py` (Milestone 7.5) untouched as frozen checkpoints, and create `agents/conversational_support_agent.py` with:
+   - A multi-turn vault-cloning helper that seeds `counters` from existing `pii_vault` keys.
+   - `tool_firewall_node` for one-time masking of stateful account `ToolMessage`s, plus dual-channel `output_firewall_node` keeping `state["messages"]` masked at rest while emitting restored `display_response`.
+   - `SqliteSaver` / checkpointer support, monotonic sticky routing, Turn 1 vs. Turn 2+ cache logic, current-turn-only `used_stateful_tools` detection, and per-turn `turn_inspection` emission.
+3. Add unit + multi-turn integration tests verifying:
+   - Turn 1 FAQ $\to$ cached; Turn 1 paraphrase $\to$ direct hit.
+   - Turn 1 `REASONING` $\to$ Turn 2 skips `gemini-decision-1` (`routing_latency_ms == 0`).
+   - Turn 1 `get_customer_account` $\to$ Turn 2 policy question uses `<cached_reference>` without false `used_stateful_tools=True` leakage.
+   - Checkpointed `state["messages"]` keeps `HumanMessage`, `ToolMessage`, and `AIMessage` masked at rest across turns while `display_response` restores non-secret PII.
+   - Turn 2 introducing a second email does not overwrite Turn 1's `[EMAIL_ADDRESS_1]` in `pii_vault`.
+
+---
+
+## Milestone 8.2: FastAPI Streaming Backend & Security-Transparent Frontend
+
+Expose the conversational agent over an async **FastAPI Server-Sent Events (SSE)** backend and build a clean, portfolio-ready chat interface with a **per-message Security & LLM-Input Inspector**.
+
+### The Problem:
+1. **Sync Blocking UX**: Waiting 3–5 seconds for an entire LangGraph tool loop before showing a single word feels broken to users and reviewers.
+2. **Streaming vs. Outbound Guardrails**: Streaming raw LLM tokens straight to the client risks flashing un-restored `[PERSON_1]` tokens or leaking a canary token before `output_firewall_node` runs.
+3. **Invisible Security Layer**: Standard chat UIs hide the most impressive engineering in this project—recruiters cannot see that credit cards, API keys, and emails were stripped locally before hitting the LLM API.
+
+### The Solution:
+
+#### 1. FastAPI Async Streaming Server (`customer_support_account_operations_agent/api/` or `api/`)
+- **Startup Lifespan Optimization**: Load heavy singletons (`PresidioPIIMasker` spaCy model, `PolicyRetriever` cross-encoder reranker, `SemanticCache`, `SqliteSaver`) once in FastAPI's `lifespan` context manager so every chat turn executes with warm in-memory models.
+- **Core Endpoints**:
+  - `POST /api/chat/stream`: Accepts `{thread_id, account_id, message}` and returns `StreamingResponse(..., media_type="text/event-stream")` emitting structured SSE events:
+    - `stage:security`: `{pii_entities_masked, injection_score, security_blocked, blocked_reason, masked_normalized_text, sandboxed_llm_input}`
+    - `stage:cache`: `{cache_mode, similarity, latency_ms, reference_preview}`
+    - `stage:routing`: `{selected_tier, sticky_tier, model, provider, routing_latency_ms, router_skipped}`
+    - `tool:start` / `tool:end`: Tool name, sanitized arguments, redacted result preview, latency
+    - `token`: Incremental assistant text chunks (with lightweight canary prefix guard)
+    - `message:final`: Output from `output_firewall_node` (PII-restored + credential-redacted final text, token usage, estimated cost, Langfuse trace ID) so the UI reconciles `[PERSON_1]` cleanly on completion
+    - `done` / `error`: Stream termination signal
+  - `GET /api/threads/{thread_id}`: Returns persisted messages + per-turn inspection metadata for reloading a conversation.
+  - `GET /api/accounts`: Lists seeded demo accounts (`acc_free_101`, `acc_pro_202`, `acc_enterprise_303`) to test BOLA authorization in real time.
+  - `GET /api/health`: Verifies Qdrant collection, SQLite DB, and configured provider readiness.
+
+#### 2. Security-Transparent Chat Frontend (FastAPI-Served Zero-Build Web UI)
+*(Note: Using a clean, modern static HTML/CSS/JS single-page app served directly by FastAPI avoids Node/npm build dependencies and launches with one `uvicorn` command, while remaining easy to replace with React/Vite later.)*
+
+- **Core Chat Experience**:
+  - Multi-turn streaming chat with markdown rendering, live tool-execution pills (`Searching HubSpot ToS...`, `Checking Account...`), and session/thread management.
+  - **Active Account Switcher** (Free / Pro / Enterprise) bound server-side as `authorized_account_id` to demonstrate BOLA/IDOR enforcement live.
+  - **Quick Demo Scenario Buttons** (Policy FAQ, Repeat Paraphrase Cache Hit, Account Lookup with PII, Prompt Injection Attempt, Unauthorized `$500` Refund Escalation) for instant 1-click demos.
+- **Per-Message "LLM Input / Security Inspector" Dropdown (The Key Differentiator)**:
+  - Unobtrusive collapsed button on every message exchange (e.g., `Security & LLM Payload ▾`), keeping regular chat clean.
+  - Expanding it reveals a stage-by-stage verification drawer for that exact turn:
+    1. **Sanitized Payload Sent to LLM**: Side-by-side or highlighted view of the exact PII-stripped + `<untrusted_user_input>`-sandboxed message sent to the external LLM API—visually proving raw credit cards, API keys, emails, and names never left the local server.
+    2. **Security Firewall Verdict**: Local Presidio entity counts + `Prompt Guard 2` probability score + Canary status.
+    3. **Cache & Routing Telemetry**: `DIRECT_HIT` vs `REFERENCE_HINT` vs `MISS`, `FAST` vs `REASONING` (`sticky_tier`), model used, and turn latency/cost breakdown.
+
+### Hands-on Task:
+1. Install backend dependencies (`fastapi`, `uvicorn`, `langgraph-checkpoint-sqlite`, `httpx`) and pin them in `requirements.txt`.
+2. Build the FastAPI app (`api/server.py`, `api/schemas.py`) with `lifespan` singleton initialization and SSE streaming over `conversational_support_agent.py`.
+3. Build the frontend (`frontend/index.html`, `frontend/app.js`, `frontend/styles.css`) served at `/` by FastAPI, featuring live SSE token/tool streaming, account switcher, and the per-message expandable **LLM Payload & Security Inspector**.
+4. Write FastAPI `TestClient` / `httpx.AsyncClient` tests verifying `/api/health`, `/api/accounts`, SSE event ordering on `/api/chat/stream`, and multi-turn `thread_id` persistence.
+
+---
+
+## Milestone 8.3: Portfolio Polish, Project Organization & Complete Documentation
+
+Smooth out the entire repository into a **resume-ready portfolio project** with clean structure, reproducible setup, and clear documentation across every folder.
+
+### Architectural Decision: Organize Without Breaking Imports
+Because `customer_support_account_operations_agent/` directly imports from root packages (`utils/`, `hybrid_rag/`, `chunking_comparison_lab/`) and `study/4th–7th-week.md` link to exact relative paths, **we leave the Weeks 1–6 module folders in their existing top-level locations** and organize the repository as a **Capstone-First Curriculum Monorepo**:
+- **Do NOT shuffle existing folders into nested subdirectories** (avoids breaking imports, Qdrant paths, and existing study links).
+- **Do clean up repo hygiene**:
+  - Sync `requirements.txt` with all packages needed for Weeks 1–8 (Presidio, spaCy model note, FastAPI, Uvicorn, SQLite checkpointer, etc.).
+  - Update `.gitignore` for runtime artifacts (e.g., `qdrant_semantic_cache/`, temporary `.db` journals, `.pytest_cache/`) while keeping seeded/reproducible setup scripts clearly documented.
+  - Audit root clutter (`TODO.md`, `loop_chain.py`, `loop_chain_agent.py`)—either archive/document their role in the Week 5 progression or remove genuine scratch files after verifying nothing imports them.
+  - Add a clean single-command launch workflow and run the full `pytest` verification suite.
+
+### Documentation Deliverables:
+1. **Base [`README.md`](file:///mnt/Storage/Projects/AI/README.md) (Portfolio Showcase)**:
+   - Leads with the **Enterprise Customer Support & Account Operations Agent** Capstone: system architecture Mermaid diagram, key engineering highlights (OWASP LLM Top 10 guardrails, Presidio local PII vault, sticky KV-cache routing, turn-aware Qdrant semantic caching, FastAPI SSE streaming + Security Inspector UI), verified benchmark metrics (`84.0%` raw $\to$ `100%` security / `34.0%` token reduction), and copy-paste Quickstart.
+   - Includes a clean **Repository Map (Weeks 1–8 Progression)** linking every module folder to its concept and README.
+2. **Capstone `README.md`** (`customer_support_account_operations_agent/README.md`):
+   - Detailed guide to every subsystem (`database/`, `retrieval/`, `tools/`, `agents/`, `observability/`, `evaluation/`, `security/`, `optimization/`, `api/`, `frontend/`), how to seed data, ingest policies, run evaluations, and launch the web app.
+3. **Per-Folder `README.md` Files** across all engineering modules:
+   - `basic_llm/README.md` — Multi-provider API fundamentals, streaming, structured output
+   - `resume_score/README.md` — Structured extraction & scoring pipeline
+   - `rag/README.md` — Baseline RAG foundations
+   - `vector_db_rag/README.md` — Local Qdrant storage & vector search fundamentals
+   - `chunking_comparison_lab/README.md` — Naive vs. recursive vs. structure-aware chunking & retrieval evals
+   - `hybrid_rag/README.md` — **How Hybrid RAG works**: Dense Qdrant + Sparse BM25 + Reciprocal Rank Fusion ($k=60$) + Cross-Encoder Reranking, and how it powers `PolicyRetriever` in the capstone
+   - `pre_retrieval/README.md` — Query rewriting, HyDE, and Anthropic-style contextual retrieval
+   - `evaluation/README.md` — RAGAS evaluation pipeline and `ragas_scorecard.csv`
+   - `agents/README.md` — Progression from native tool calling $\to$ ReAct $\to$ LangGraph $\to$ Agentic RAG $\to$ Multi-Agent Supervisor/Swarm
+   - `mcp_servers/README.md` — Raw JSON-RPC 2.0 MCP wire client, FastMCP servers, and LangGraph MCP adapters
+   - `utils/README.md` — Unified multi-provider LLM abstraction (`get_chat_model`, `get_decision_model`, `PROVIDER_MODELS`)
+   - `study/README.md` — Index of Week 4–8 roadmaps, interview drills, and `LEARNING_METHODOLOGY.md`
+
+### Resume Line Unlocked (Week 7 + Week 8 Combined):
+> *"Engineered and shipped a full-stack, multi-turn Enterprise Customer Support Agent (LangGraph + FastAPI SSE + Qdrant Hybrid RAG), featuring local Presidio PII tokenization with a live per-message LLM payload inspector, OWASP prompt-injection & deterministic BOLA/refund guardrails, KV-cache-preserving sticky model routing, and an automated LLM-as-a-Judge CI regression suite."*
+
+---
+
+# Week 8 Study Notes & Interview Drill Questions
+
+## Milestone 8.1: Conversational Multi-Turn Support Agent
+
+### What We Built:
+1. **Thread-Persistent State Schema ([`agents/state.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/agents/state.py))**: Added `ConversationalSupportState` extending the Milestone 7.4/7.5 schema with `turn_count`, `sticky_tier`, `cache_mode`, `cached_reference`, `routing_skipped_reason`, `display_response`, and a per-turn `turn_inspection` telemetry snapshot while keeping `SupportAgantState`, `HardenedSupportState`, and `OptimizedSupportState` untouched.
+2. **Pure Multi-Turn Helper Layer ([`agents/conversational_helpers.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/agents/conversational_helpers.py))**:
+   - `clone_masker_with_vault`: Shares the heavy spaCy/Presidio NLP engine while isolating per-thread vaults and reconstructing entity `counters` from the max existing `[ENTITY_N]` index so Turn 2+ never collides with Turn 1 placeholders.
+   - `get_current_turn_messages` & `did_current_turn_use_stateful_tools`: Slices messages from the latest `HumanMessage` onward so `STATEFUL_TOOL_NAMES` checks never bleed across turns.
+   - `format_conversation_context`: Compacts prior `HumanMessage`/`AIMessage` turns (stripping `<untrusted_user_input>` fences and intermediate `ToolMessage` chatter) for context-aware routing on Turn 2+.
+   - `build_cached_reference_block`: Formats `<cached_reference>` prompt blocks for non-mutating Turn 2+ RAG-bypass hints.
+3. **Checkpointed Conversational LangGraph Agent ([`agents/conversational_support_agent.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/agents/conversational_support_agent.py))**:
+   - Compiles with a thread-keyed checkpointer (`MemorySaver` default, pluggable `SqliteSaver` for API persistence) and pins `hardened_system_prompt` (including the session `CanaryTokenGuard` token) once at build time so `SystemMessage[0]` stays byte-identical across turns.
+   - **`input_firewall_node`**: Masks PII with vault continuity and runs `PromptInjectionClassifier` **only** on the latest normalized `HumanMessage`.
+   - **`cache_lookup_node`**: Executes `DIRECT_HIT` short-circuit (`selected_tier="CACHE"`) on Turn 1 FAQ hits, vs. `REFERENCE_HINT` injection (`<cached_reference>` on a `model_copy` of the latest `HumanMessage` in `agent_node`, leaving checkpointed `state["messages"]` clean) on Turn 2+ hits.
+   - **`model_router_node`**: Passes `conversation_context` on Turn 2+ while `sticky_tier == "FAST"`, and latches monotonically once `sticky_tier == "REASONING"` (`routing_latency_ms = 0.0`, `decision_input_tokens = 0`).
+   - **`tool_firewall_node` & Dual-Channel `output_firewall_node`**: Masks PII in trailing `STATEFUL_TOOL_NAMES` `ToolMessage`s once by `id` (skipping `search_billing_policy`), keeps checkpointed `AIMessage`s masked at rest (rewriting only on canary leaks), writes PII-restored + credential-redacted text to `display_response`, and gates `SemanticCache.store(...)` strictly to unblocked, stateless Turn 1 misses.
+4. **Offline Multi-Turn Verification Suite (`13` tests passing)**:
+   - [`agents/tests/test_conversational_helpers.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/agents/tests/test_conversational_helpers.py): **6 passed** (state schema fields, Turn 2 vault counter continuity & sparse max-index recovery, current-turn-only stateful tool slicing, context formatting/truncation, and `<cached_reference>` block construction).
+   - [`agents/tests/test_conversational_agent.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/agents/tests/test_conversational_agent.py): **7 passed** (Turn 1 FAQ miss $\to$ cross-thread paraphrase `DIRECT_HIT`, sticky `REASONING` router bypass, `FAST` $\to$ `REASONING` escalation + sticky latch, masked-at-rest `ToolMessage`/`AIMessage` + Turn 2 `REFERENCE_HINT` without cache write-back or `used_stateful_tools` bleed, Turn 2 second-email vault isolation, Turn 2 injection blocking preserving history/sticky tier with single-turn classifier scope, and canary leak redaction in both `state["messages"]` and `display_response`).
+
+### Real Insights & Multi-Turn Engineering Takeaways:
+* **Masked-at-Rest Invariant Enables Prefix KV-Cache Reuse**: Re-masking historical turns on every request wastes NLP cycles and risks boundary/placeholder drift that invalidates the entire provider KV-cache prefix. Masking each `HumanMessage` and stateful `ToolMessage` **once** by LangGraph message `id`—and pinning `SystemMessage[0]` + the canary token once per session—keeps the `System + Human + AI + Tool` prefix byte-identical across turns.
+* **Why `output_firewall_node` Overwriting `AIMessage` Leaks PII on Turn 2+**: In Milestone 7.5 (single-turn), overwriting `state["messages"][-1]` with PII-restored text was harmless because execution stopped at `END`. In multi-turn conversations, restored names/emails inside checkpointed `AIMessage`s would be fed straight back to the cloud LLM on Turn 2+. Separating **LLM-facing masked history** (`state["messages"]`) from **user-facing restored output** (`display_response`) closes this leak completely without touching the KV prefix.
+* **Vault Counter Collision Bug in Cloned Maskers**: Cloning a shared `PresidioPIIMasker` with an empty `counters = {}` dictionary causes Turn 2's first new email (`bob@company.org`) to mint `[EMAIL_ADDRESS_1]` and silently overwrite Turn 1's `[EMAIL_ADDRESS_1]` (`alice@company.org`). Reconstructing `counters` from existing vault indices in `clone_masker_with_vault` preserves monotonic placeholder numbering across turns.
+* **Scoping `STATEFUL_TOOL_NAMES` to the Current Turn**: Scanning all of `state["messages"]` permanently marks Turn 2+ as `used_stateful_tools = True` after any Turn 1 `get_customer_account` call—breaking Turn 2 policy telemetry and cache diagnostics. Slicing from the most recent `HumanMessage` (`get_current_turn_messages`) isolates each turn's tool provenance.
+* **Turn 2+ Cache-as-Reference vs. the `$0.00` Bottleneck**: On Turn 2+, short-circuiting to `END` ignores conversation history, and writing Turn 2 answers back poisons the global cache with thread-specific assumptions. Injecting `<cached_reference>` into the active LLM call cannot achieve `$0.00` LLM cost or `<15 ms` TTFT (the LLM still synthesizes over prior turns), **but** it eliminates the expensive Hybrid BM25 + Cross-Encoder Reranker tool round-trip on standalone mid-thread policy questions.
+
+---
+
+### Interview Drill Questions: Milestone 8.1
+
+#### Q1: "Why can per-turn model routing hurt latency and cost in a multi-turn agent, and how does sticky routing fix it?"
+* **KV-Cache Thrashing**: Frontier and reasoning providers cache attention Key/Value tensors across shared conversation prefixes (`System + prior turns`). If Turn 1 runs on `REASONING`, Turn 2 downgrades to `FAST`, and Turn 3 switches back to `REASONING`, the `REASONING` provider's prefix continuity is broken and `FAST` had to cold-prefill the entire Turn 1 history from scratch.
+* **Monotonic Sticky Escalation**: Allow `FAST` $\to$ `REASONING` escalation when complexity rises (passing compact `conversation_context` to `gemini-decision-1` on Turn 2+), then latch `sticky_tier = "REASONING"` in thread state. Subsequent turns skip `model_router` (`0.0 ms`, `0` decision tokens) and reuse the warm `REASONING` prefix KV cache.
+
+#### Q2: "How should Semantic Caching behave differently on Turn 1 vs. Turn 2+ in a conversational agent?"
+* **Turn 1 (`DIRECT_HIT` + Gated Write-Back)**: A standalone Turn 1 FAQ has zero prior thread state, so a high-similarity (`>= 0.80`) hit in Qdrant can short-circuit straight to `output_firewall` $\to$ `END` in `<15 ms` at `$0.00` LLM cost. Write-back is gated strictly to `turn_count == 1`, non-volatile queries, unblocked inputs, and `used_stateful_tools == False`.
+* **Turn 2+ (`REFERENCE_HINT`, Never Write Back)**: Returning a static Turn 1 FAQ verbatim breaks follow-ups like *"Does that apply to Pro too?"*, and caching a Turn 2 answer under Turn 2's phrasing poisons future users. Instead, inject the matched answer inside a `<cached_reference>` block on a transient `model_copy` of the latest `HumanMessage` so the active LLM adapts it to the thread (skipping Hybrid RAG + Reranker) without polluting checkpointed `state["messages"]` or Qdrant.
+
+#### Q3: "How do you keep PII out of cloud LLMs across 5+ turns without breaking KV-cache prefixes or diluting Prompt Guard 2?"
+* **Masked-at-Rest State + Dual-Channel Output**: Mask inbound `HumanMessage`s once in `input_firewall_node` and stateful account `ToolMessage`s once in `tool_firewall_node`, storing only `[ENTITY_N]` tokens inside checkpointed `state["messages"]`. Keep `AIMessage`s masked in state too, emitting PII-restored + credential-redacted text exclusively through `display_response`. Because historical messages are never re-masked or rewritten, the KV prefix stays byte-identical.
+* **Single-Turn Classifier Scope**: Run `PromptInjectionClassifier` (`meta-llama/llama-prompt-guard-2-86m`) **only** on the latest normalized `HumanMessage`. Passing multi-turn history or long policy `ToolMessage` chunks dilutes the injection signal, risks truncating the newest attack payload, and invalidates the calibrated `0.05` single-turn threshold; multi-turn escalation is bounded instead by `<untrusted_user_input>` sandboxing, pinned session canaries, and deterministic `ActionGuard` tool rules.
+
+---
+
+### Remaining Planned Interview Topics (Milestones 8.2–8.3):
+*(This section will be expanded as Milestones 8.2 and 8.3 are implemented and verified.)*
+- **8.2**: Streaming LLM tokens over SSE while enforcing outbound DLP/Canary security firewalls (chunk buffering vs. post-firewall reconciliation) and FastAPI `lifespan` singleton warm-up.
+- **8.3**: Designing a verifiable, evaluation-backed AI engineering portfolio repository.
