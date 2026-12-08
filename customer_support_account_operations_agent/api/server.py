@@ -379,6 +379,12 @@ def create_app(
                                 "cached_reference_used": bool(
                                     inspection.get("cached_reference_used", False)
                                 ),
+                                "cached_reference_block": inspection.get(
+                                    "cached_reference_block", ""
+                                ),
+                                "effective_llm_input": inspection.get(
+                                    "effective_llm_input", ""
+                                ),
                             },
                         )
 

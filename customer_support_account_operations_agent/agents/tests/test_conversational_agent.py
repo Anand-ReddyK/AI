@@ -412,6 +412,9 @@ def test_masked_at_rest_history_tool_firewall_and_turn2_reference_hint(monkeypat
     assert s2["used_stateful_tools"] is False
     assert s2["cache_mode"] == "REFERENCE_HINT"
     assert s2["cache_hit"] is False
+    assert s2["turn_inspection"]["cached_reference_block"]
+    assert "<cached_reference>" in s2["turn_inspection"]["effective_llm_input"]
+    assert "<untrusted_user_input>" in s2["turn_inspection"]["effective_llm_input"]
 
     # <cached_reference> injected into LLM call's HumanMessage copy only
     turn2_llm_msgs = reasoning_llm.calls[-1]

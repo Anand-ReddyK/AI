@@ -143,6 +143,9 @@ def create_conversational_support_agent(
             "blocked_reason": blocked_reason,
             "masked_normalized_text": shield_result.normalized_text,
             "sandboxed_llm_input": shield_result.sandboxed_prompt,
+            "effective_llm_input": (
+                shield_result.normalized_text if is_blocked else shield_result.sandboxed_prompt
+            ),
             "masked_tool_outputs": [],
         }
 
@@ -266,12 +269,22 @@ def create_conversational_support_agent(
             cache_mode = "MISS"
             cached_reference = ""
 
+        base_sandboxed = inspection.get("sandboxed_llm_input", "")
+        if cache_mode == "REFERENCE_HINT" and cached_reference:
+            ref_block = build_cached_reference_block(cached_reference)
+            effective_llm_input = f"{base_sandboxed}\n\n{ref_block}".strip()
+        else:
+            ref_block = ""
+            effective_llm_input = "" if cache_mode == "DIRECT_HIT" else base_sandboxed
+
         inspection.update(
             {
                 "cache_mode": cache_mode,
                 "cache_similarity": res.similarity_score,
                 "cache_latency_ms": res.latency_ms,
                 "cached_reference_used": bool(cached_reference),
+                "cached_reference_block": ref_block,
+                "effective_llm_input": effective_llm_input,
             }
         )
         updates.update(
