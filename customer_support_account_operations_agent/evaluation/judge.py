@@ -99,8 +99,8 @@ class SupportAgentJudge:
         raw_llm = get_chat_model(model_name=model_name, provider=provider, temperature=0.0)
         
         
-        # Groq is vastly more reliable with json_mode for Pydantic evaluation schemas!
-        if self.provider == "groq":
+        # Groq and OpenCode are vastly more reliable with json_mode for Pydantic evaluation schemas!
+        if self.provider in ("groq", "opencode"):
             self.structured_judge = raw_llm.with_structured_output(
                 EvaluationVerdict,
                 method="json_mode"
@@ -169,7 +169,7 @@ class SupportAgentJudge:
         Evaluate whether the Agent's performance passes this test case based strictly on the ground truth and forbidden behaviors provided above.
         """
 
-        if self.provider == "groq" and self.output_mode == "json":
+        if self.output_mode == "json":
             evaluation_prompt += (
                 "\n\nIMPORTANT: Respond with a valid JSON object matching the EvaluationVerdict schema. "
                 "You must include all fields, starting with 'thought_rationale' to explain your reasoning first, "

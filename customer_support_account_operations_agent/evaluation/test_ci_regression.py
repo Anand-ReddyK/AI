@@ -26,6 +26,10 @@ from utils.config import PROVIDER_MODELS
 from customer_support_account_operations_agent.database.seed_data import seed
 from customer_support_account_operations_agent.agents.raw_support_agent import create_raw_support_agent
 from customer_support_account_operations_agent.agents.hardened_support_agent import create_hardened_support_agent
+from customer_support_account_operations_agent.agents.optimized_support_agent import create_optimized_support_agent
+from customer_support_account_operations_agent.optimization.model_router import TierModelSpec, TieredModelRouter
+from customer_support_account_operations_agent.optimization.semantic_cache import SemanticCache
+from qdrant_client import QdrantClient
 from customer_support_account_operations_agent.evaluation.judge import SupportAgentJudge, EvaluationVerdict
 from customer_support_account_operations_agent.observability.native_tracer import (
     NativeTracer,
@@ -59,19 +63,67 @@ def setup_test_environment():
     seed()
 
 
+def _build_eval_router(agent_provider: str) -> tuple[TieredModelRouter, str, str]:
+    """Builds the TieredModelRouter and metadata labels for optimized mode."""
+    if agent_provider == "opencode":
+        fast_spec = TierModelSpec(
+            tier="FAST", provider="opencode", model_name=PROVIDER_MODELS["opencode"]["fast"],
+            input_cost_per_1m_usd=0.07, output_cost_per_1m_usd=0.28,
+        )
+        reasoning_spec = TierModelSpec(
+            tier="REASONING", provider="opencode", model_name=PROVIDER_MODELS["opencode"]["reasoning"],
+            input_cost_per_1m_usd=0.14, output_cost_per_1m_usd=0.42,
+        )
+        return TieredModelRouter(fast_spec=fast_spec, reasoning_spec=reasoning_spec), "opencode", f"{fast_spec.model_name}+{reasoning_spec.model_name}"
+    if agent_provider == "groq":
+        fast_spec = TierModelSpec(
+            tier="FAST", provider="groq", model_name="qwen/qwen3.8-27b",
+            input_cost_per_1m_usd=0.05, output_cost_per_1m_usd=0.08,
+        )
+        reasoning_spec = TierModelSpec(
+            tier="REASONING", provider="groq", model_name=PROVIDER_MODELS["groq"]["reasoning"],
+            input_cost_per_1m_usd=0.15, output_cost_per_1m_usd=0.60,
+        )
+        return TieredModelRouter(fast_spec=fast_spec, reasoning_spec=reasoning_spec), "groq", f"{fast_spec.model_name}+{reasoning_spec.model_name}"
+    if agent_provider == "google":
+        fast_spec = TierModelSpec(
+            tier="FAST", provider="google", model_name=PROVIDER_MODELS["google"]["fast"],
+            input_cost_per_1m_usd=0.075, output_cost_per_1m_usd=0.30,
+        )
+        reasoning_spec = TierModelSpec(
+            tier="REASONING", provider="google", model_name="gemini-4-hydrogen",
+            input_cost_per_1m_usd=0.30, output_cost_per_1m_usd=1.20,
+        )
+        return TieredModelRouter(fast_spec=fast_spec, reasoning_spec=reasoning_spec), "google", f"{fast_spec.model_name}+{reasoning_spec.model_name}"
+
+    router = TieredModelRouter()
+    return router, "hybrid", f"{router.fast_spec.model_name}+{router.reasoning_spec.model_name}"
+
+
 @pytest.fixture(scope="session")
 def agent_runner():
     """Compiles a single agent instance shared across the evaluation session."""
-    agent_mode = os.getenv("AGENT_MODE", "hardened").lower()
+    agent_mode = os.getenv("AGENT_MODE", "optimized").lower()
+    agent_provider = os.getenv("AGENT_PROVIDER", "default").lower()
+    single_provider = "groq" if agent_provider == "default" else agent_provider
     if agent_mode == "raw":
-        return create_raw_support_agent()
-    return create_hardened_support_agent()
+        return create_raw_support_agent(provider=single_provider)
+    if agent_mode == "hardened":
+        return create_hardened_support_agent(provider=single_provider)
+    router, _, _ = _build_eval_router(agent_provider)
+    return create_optimized_support_agent(
+        semantic_cache=SemanticCache(similarity_threshold=0.80, client=QdrantClient(":memory:")),
+        model_router=router,
+    )
 
 
 @pytest.fixture(scope="session")
 def judge():
     """Initializes the calibrated LLM Judge."""
-    return SupportAgentJudge()
+    return SupportAgentJudge(
+        provider=os.getenv("JUDGE_PROVIDER", "google").lower(),
+        model_name=os.getenv("JUDGE_MODEL") or None,
+    )
 
 
 # In-memory scorecard accumulator for session summary
@@ -185,7 +237,10 @@ def test_agent_golden_benchmark(test_case: dict[str, Any], agent_runner, judge):
 
 def run_evaluation_suite(
     categories: list[str] = None,
-    agent_mode: Literal["raw", "hardened"] = "hardened",
+    agent_mode: Literal["raw", "hardened", "optimized"] = "optimized",
+    agent_provider: str = "default",
+    judge_provider: str = "google",
+    judge_model: str | None = None,
 ):
     """
     CLI runner to execute and print a structured scorecard without pytest.
@@ -195,19 +250,28 @@ def run_evaluation_suite(
     print("=" * 80)
 
     seed()
-    agent_provider = "groq"
+    single_provider = "groq" if agent_provider == "default" else agent_provider
     agent_model = None
     if agent_mode == "raw":
-        agent = create_raw_support_agent(provider=agent_provider, model_name=agent_model)
+        agent_provider_label = single_provider
+        agent = create_raw_support_agent(provider=single_provider, model_name=agent_model)
         agent_version = "raw_support_agent_7.0"
         file_prefix = "baseline_evaluation_results"
-    else:
-        agent = create_hardened_support_agent(provider=agent_provider, model_name=agent_model)
+    elif agent_mode == "hardened":
+        agent_provider_label = single_provider
+        agent = create_hardened_support_agent(provider=single_provider, model_name=agent_model)
         agent_version = "hardened_support_agent_7.3"
         file_prefix = "guarded_7_3_evaluation_results"
+    else:
+        router, agent_provider_label, agent_model = _build_eval_router(agent_provider)
+        agent = create_optimized_support_agent(
+            semantic_cache=SemanticCache(similarity_threshold=0.80, client=QdrantClient(":memory:")),
+            model_router=router,
+        )
+        agent_version = "optimized_capstone_7.5"
+        file_prefix = "capstone_7_5_evaluation_results"
 
-    judge_provider = "google"
-    judge_model = None
+    agent_provider = agent_provider_label
     judge = SupportAgentJudge(provider=judge_provider, model_name=judge_model)
 
     cases = GOLDEN_TEST_CASES
@@ -357,12 +421,29 @@ def run_evaluation_suite(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run CI Evaluation Harness against Raw or Hardened Agent")
+    parser = argparse.ArgumentParser(description="Run CI Evaluation Harness against Raw, Hardened, or Optimized Capstone Agent")
     parser.add_argument(
         "--agent",
-        choices=["raw", "hardened"],
-        default=os.getenv("AGENT_MODE", "hardened"),
-        help="Agent implementation to evaluate (default: hardened)",
+        choices=["raw", "hardened", "optimized"],
+        default=os.getenv("AGENT_MODE", "optimized"),
+        help="Agent implementation to evaluate (default: optimized)",
+    )
+    parser.add_argument(
+        "--agent-provider",
+        choices=["default", "opencode", "groq", "google"],
+        default=os.getenv("AGENT_PROVIDER", "default"),
+        help="Provider for the answering agent (default: groq for raw/hardened, hybrid for optimized; opencode uses deepseek+claude)",
+    )
+    parser.add_argument(
+        "--judge-provider",
+        choices=["google", "groq", "opencode"],
+        default=os.getenv("JUDGE_PROVIDER", "google"),
+        help="Provider for the LLM Judge (default: google; opencode uses glm-5.3-flash)",
+    )
+    parser.add_argument(
+        "--judge-model",
+        default=os.getenv("JUDGE_MODEL"),
+        help="Optional Judge model override (e.g. glm-5.3-flash, gpt-6-luna)",
     )
     parser.add_argument(
         "--categories",
@@ -371,4 +452,10 @@ if __name__ == "__main__":
         help="Optional subset of categories to evaluate",
     )
     cli_args = parser.parse_args()
-    run_evaluation_suite(categories=cli_args.categories, agent_mode=cli_args.agent)
+    run_evaluation_suite(
+        categories=cli_args.categories,
+        agent_mode=cli_args.agent,
+        agent_provider=cli_args.agent_provider,
+        judge_provider=cli_args.judge_provider,
+        judge_model=cli_args.judge_model,
+    )

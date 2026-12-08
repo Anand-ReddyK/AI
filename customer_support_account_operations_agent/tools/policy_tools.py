@@ -4,6 +4,7 @@ Allows agent to search terms of service and billing policies.
 """
 
 import sys
+import threading
 from pathlib import Path
 from langchain_core.tools import tool
 
@@ -14,14 +15,19 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from customer_support_account_operations_agent.retrieval.policy_retriever import PolicyRetriever
 
-# Lazy singleton instance
+# Thread-safe lazy singleton + query lock (LangGraph ToolNode runs parallel tool calls in threads,
+# and local Qdrant holds an exclusive file lock on local_qdrant_db)
 _policy_retriever = None
+_retriever_lock = threading.Lock()
+
 
 def get_retriever() -> PolicyRetriever:
-    """Lazy singleton for policy retriever."""
+    """Thread-safe lazy singleton for policy retriever (double-checked locking)."""
     global _policy_retriever
     if _policy_retriever is None:
-        _policy_retriever = PolicyRetriever(use_reranker=True)
+        with _retriever_lock:
+            if _policy_retriever is None:
+                _policy_retriever = PolicyRetriever(use_reranker=True)
     return _policy_retriever
 
 
@@ -35,4 +41,5 @@ def search_billing_policy(query: str) -> str:
     ALWAYS invoke this tool before answering ANY policy, legal terms, acceptable-use, or support-tier question.
     """
     retriever = get_retriever()
-    return retriever.retrieve(query=query, top_k=5)
+    with _retriever_lock:
+        return retriever.retrieve(query=query, top_k=5)

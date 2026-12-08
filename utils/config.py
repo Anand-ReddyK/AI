@@ -12,14 +12,14 @@ PROVIDER_MODELS = {
     },
     "groq": {
         "fast": "openai/gpt-oss-20b",
-        "reasoning": "openai/gpt-oss-120b",
-        "eval": "openai/gpt-oss-20b",
+        "reasoning": "openai/gpt-oss-20b",
+        "eval": "openai/gpt-oss-120b",
         "api_key_env": "GROQ_API_KEY"
     },
     "opencode": {
         "fast": "deepseek-v4.1-flash",
         "reasoning": "claude-haiku-5-5",
-        "eval": "claude-haiku-5-5",
+        "eval": "glm-5.3-flash",
         "base_url": "https://opencode.ai/zen/go/v1",
         "api_key_env": "OPENCODE_API_KEY"
     }

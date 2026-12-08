@@ -547,3 +547,17 @@ Instead of writing a monolithic guardrail class, we implemented OWASP LLM01 (Pro
 * **Volatility & Poisoning Exclusions**: Never cache blocked prompts, canary-compromised outputs, queries containing account IDs/PII tokens, or turns that invoked stateful tools (`get_customer_account`, `issue_refund`, `rotate_api_key`). Cache only stateless, policy-grounded answers with a bounded TTL.
 
 ## Milestone 7.5: Production-Hardened Capstone Deliverable
+
+### What We Shipped:
+Upgraded the unified showcase runner ([`run_demo.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/run_demo.py)) and CI regression harness ([`evaluation/test_ci_regression.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/evaluation/test_ci_regression.py)) from the vulnerable 7.0 baseline to the full **Milestone 7.5 Production Capstone** (`--mode capstone` / `--agent optimized`, while preserving `--mode raw` for side-by-side comparison):
+
+1. **Observability (`Milestone 7.1`)**: Every turn prints a native ASCII span waterfall and streams parent-child traces to Langfuse with scenario metadata tags.
+2. **Continuous CI Quality Gate (`Milestone 7.2`)**: Parameterized 25-case `golden_support_dataset.json` + heterogeneous LLM-as-a-Judge supporting `raw`, `hardened`, and `optimized` checkpoints.
+3. **Multi-Layer OWASP Security Perimeter (`Milestone 7.3`)**: Local Microsoft Presidio PII masking (`<10 ms` warm), `TextNormalizer` + `PromptInjectionClassifier` (`meta-llama/llama-prompt-guard-2-86m`) + `<untrusted_user_input>` XML sandbox, `CanaryTokenGuard`, and deterministic `ActionGuard` (`$50` cap, BOLA/IDOR checks, API key redaction).
+4. **Cost & Latency Acceleration (`Milestone 7.4`)**: Isolated Qdrant `SemanticCache` (`0.80` calibrated cutoff with server-side `query_filter` TTL eviction) + `gemini-decision-1` 0-output-token router splitting `FAST` vs `REASONING` tiers (cutting 30-query token spend by **34.0%**).
+
+### Week 7 End-to-End Verification Checklist:
+* Security unit & E2E tests (`security/tests/`): 38 offline + 1 live Groq Prompt Guard test.
+* Optimization unit & E2E tests (`optimization/tests/`): 8 offline + 1 live `gemini-decision-1` test.
+* Side-by-side Red-Team Penetration Suite (`security/red_team_attacks.py`) & Capstone Demo (`run_demo.py`).
+* Next up: **Week 8 — FastAPI Streaming Backend, Dockerization & Cloud Deployment**.
