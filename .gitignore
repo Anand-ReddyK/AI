@@ -223,3 +223,9 @@ local_qdrant_db/
 
 # AI skills
 skills/
+
+# Frontend & local runtime databases
+node_modules/
+customer_support_account_operations_agent/frontend/dist/
+customer_support_account_operations_agent/database/chat_history.db*
+customer_support_account_operations_agent/database/checkpoints.db*
