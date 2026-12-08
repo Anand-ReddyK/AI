@@ -250,7 +250,52 @@ Because `customer_support_account_operations_agent/` directly imports from root 
 
 ---
 
-### Remaining Planned Interview Topics (Milestones 8.2–8.3):
-*(This section will be expanded as Milestones 8.2 and 8.3 are implemented and verified.)*
-- **8.2**: Streaming LLM tokens over SSE while enforcing outbound DLP/Canary security firewalls (chunk buffering vs. post-firewall reconciliation) and FastAPI `lifespan` singleton warm-up.
+## Milestone 8.2: FastAPI SSE Streaming, JWT BOLA Isolation & Security-Transparent React UI
+
+### What We Built:
+1. **JWT Auth & Server-Derived Identity ([`api/auth.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/api/auth.py))**:
+   - `find_account_by_identifier` resolves demo accounts by `account_id` or case-insensitive email; `create_access_token` / `decode_access_token` issue and validate HS256 JWTs (`sub = account_id`).
+   - `get_current_account_id` extracts the `Bearer <token>` header so `POST /api/chat/stream`, `GET /api/threads`, and `GET /api/threads/{thread_id}` derive the caller's identity cryptographically rather than trusting client-supplied IDs.
+2. **UI History Store & Credential-Safe Persistence ([`api/chat_store.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/api/chat_store.py))**:
+   - `ChatHistoryStore` persists per-account threads and structured turn records (`user_display`, `assistant_display`, `thinking`, `tool_calls`, `turn_inspection`, `telemetry`) in SQLite (`chat_history.db`), enforcing `403` ownership checks on `ensure_thread` and `get_thread`.
+   - `redact_credentials_for_storage` runs Presidio + regex redaction over stored user/assistant text so raw credit cards and `sk_live_...` / `sk_test_...` keys never hit disk in plaintext.
+3. **API Contracts ([`api/schemas.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/api/schemas.py))**:
+   - Typed Pydantic schemas (`LoginRequest`, `LoginResponse`, `AccountSummary`, `ChatStreamRequest`, `ThreadSummary`, `ConversationTurnRecord`, `ThreadDetailResponse`, `HealthResponse`) with API keys masked via `DeterministicActionGuard.mask_secret`.
+4. **Token-Level Streaming Sanitizer & Reasoning Extractor ([`api/streaming.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/api/streaming.py))**:
+   - `extract_reasoning_and_text_from_chunk` normalizes reasoning vs. answer deltas across Groq (`additional_kwargs["reasoning_content"]`) and Gemini/Anthropic (`content` blocks with `type == "thinking"` vs `"text"`).
+   - `TokenStreamSanitizer` buffers trailing partial `[ENTITY_N]` placeholders (up to `_MAX_BRACKET_LOOKAHEAD = 32` chars) and `CANARY_SECRET_` / session canary prefixes mid-stream, restoring non-credential PII while redacting credit cards and API keys before emitting `token` SSE frames.
+5. **FastAPI Lifespan Server & React + Vite SPA ([`api/server.py`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/api/server.py), [`frontend/`](file:///mnt/Storage/Projects/AI/customer_support_account_operations_agent/frontend/))**:
+   - `create_app` initializes heavy singletons once in `lifespan` (`PresidioPIIMasker`, `InjectionShield(threshold=0.05)`, `DeterministicActionGuard`, `SemanticCache`, `TieredModelRouter`, `ChatHistoryStore`, `AsyncSqliteSaver`, and `get_retriever()`), then caches per-account compiled graphs (`_get_agent_for_account` with `enable_reasoning=True` on the `REASONING` tier) sharing those singletons.
+   - `POST /api/chat/stream` drives `agent.astream_events(..., version="v2")`, streaming `session:init`, `stage:security`, `stage:cache`, `stage:routing`, `tool:start` / `tool:end`, `thinking`, `token`, `message:final`, and `done` SSE events.
+   - Serves the built React 19 + Vite 6 SPA from `frontend/dist/` (`src/App.jsx`, `src/api.js`, `src/components/`, `src/styles.css`) with live streaming, thinking/tool pills, JWT account switching, and the expandable per-turn Security & LLM Payload Inspector.
+6. **Verified Test Suite (`31` tests passing across `api/tests/` + `agents/tests/`)**:
+   - `api/tests/` (**18 passed**): `test_api_server.py` (**5 passed**), `test_auth_and_store.py` (**6 passed**), `test_streaming_sanitizer.py` (**7 passed**).
+   - `agents/tests/` (**13 passed**): `test_conversational_agent.py` (**7 passed**), `test_conversational_helpers.py` (**6 passed**).
+
+### Real Insights & Full-Stack Engineering Takeaways:
+* **`AsyncSqliteSaver` vs. Sync `SqliteSaver` for `astream_events`**: LangGraph's `agent.astream_events(..., version="v2")` executes checkpoints asynchronously inside FastAPI's event loop. Passing a sync `SqliteSaver` fails at runtime on async checkpoint reads/writes; entering `AsyncSqliteSaver.from_conn_string(...)` via `contextlib.AsyncExitStack` inside `lifespan` keeps async checkpointing non-blocking and cleanly closed on shutdown.
+* **Dual SQLite Persistence (LangGraph Checkpoints vs. `ChatHistoryStore`)**: LangGraph's `checkpoints.db` must keep `HumanMessage`, `ToolMessage`, and `AIMessage` **masked at rest** (`[PERSON_1]`, `[EMAIL_ADDRESS_1]`) so Turn 2+ LLM calls never see raw PII and prefix KV caches stay stable. Meanwhile, `ChatHistoryStore` (`chat_history.db`) stores the UI-ready `user_display`, `assistant_display` (with credentials redacted), `thinking`, `tool_calls`, and `turn_inspection` snapshots so reloading a thread renders clean human-readable history without re-running the graph or leaking secrets.
+* **Lookahead Buffering in `TokenStreamSanitizer`**: Naive token-by-token streaming flashes raw `[PER` + `SON_1]` fragments or partial `CANARY_SECRET_...` leaks before the closing `]` or full token arrives. Holding back any trailing `[` without a closing `]` (up to 32 chars) and any suffix matching a prefix of `CANARY_SECRET_` / `canary_token` prevents placeholder flicker and mid-stream canary leaks, while `message:final` reconciles the authoritative `output_firewall_node` text.
+* **Per-Account Graph Caching with Shared `lifespan` Singletons (Zero-RAM-Overhead BOLA)**: Binding `authorized_account_id` at graph compile time (`_get_agent_for_account`) isolates `ActionGuard` tool permissions per authenticated JWT subject. Because every per-account graph reuses the same `app.state` singletons (`PresidioPIIMasker` spaCy model, `InjectionShield` Prompt Guard 2 weights, `SemanticCache`, `TieredModelRouter`, `AsyncSqliteSaver`), caching one compiled graph per active account adds negligible RAM overhead.
+
+---
+
+### Interview Drill Questions: Milestone 8.2
+
+#### Q1: "Why choose Server-Sent Events (SSE) over WebSockets for streaming an LLM agent?"
+* **Unidirectional Token & Stage Telemetry**: In a request/response chat turn, the client sends one JSON prompt (`POST /api/chat/stream`) and receives an ordered stream of typed events (`session:init`, `stage:security`, `stage:cache`, `stage:routing`, `tool:start`/`tool:end`, `thinking`, `token`, `message:final`, `done`). SSE fits this half-duplex pattern natively over standard HTTP without WebSocket handshake/heartbeat/reconnect state machines.
+* **Operational Simplicity**: SSE works cleanly with standard HTTP `Authorization: Bearer <jwt>` headers, reverse proxies, and FastAPI `StreamingResponse`, while allowing easy client cancellation via `AbortController`. WebSockets only become necessary for full-duplex bidirectional audio/video or mid-generation client interrupts over a persistent socket.
+
+#### Q2: "How do you stream LLM tokens in real time without bypassing outbound DLP or Canary leak firewalls?"
+* **Streaming Lookahead (`TokenStreamSanitizer`)**: Buffer trailing characters whenever a chunk ends inside an unclosed `[ENTITY_N]` placeholder (`[` without `]`, bounded by 32 chars) or matches a prefix of `CANARY_SECRET_` / the session canary. Non-credential PII (`[PERSON_1]`) is restored on the fly, credit cards and API keys are redacted, and if a canary appears, `canary_triggered = True` immediately suppresses all remaining tokens and clears the buffer.
+* **Post-Graph Authoritative Reconciliation**: Once the stream reaches `output_firewall_node`, emit `message:final` with the firewall's authoritative `display_response` so the UI replaces or reconciles the streamed buffer cleanly.
+
+#### Q3: "How do you enforce BOLA/IDOR isolation in an AI agent backend without trusting the LLM?"
+* **Cryptographic Identity Outside the Prompt**: Authenticate the user via HS256 JWT (`get_current_account_id` in `api/auth.py`) and derive `account_id` strictly from the verified token's `sub` claim—never from a body parameter or LLM-generated tool argument.
+* **Deterministic Tool & Store Enforcement**: Bind that server-verified `account_id` into both `ChatHistoryStore` (`403` on cross-account `thread_id` access) and the per-account compiled LangGraph (`_get_agent_for_account` $\to$ `DeterministicActionGuard`). Even if a prompt injection tricks the LLM into requesting another user's `acc_...` or `thread_id`, deterministic Python code rejects it before any DB read or state mutation occurs.
+
+---
+
+### Remaining Planned Interview Topics (Milestone 8.3):
+*(This section will be expanded as Milestone 8.3 is implemented and verified.)*
 - **8.3**: Designing a verifiable, evaluation-backed AI engineering portfolio repository.
