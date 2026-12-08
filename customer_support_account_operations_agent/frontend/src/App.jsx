@@ -14,11 +14,13 @@ import CartographicBackdrop from "./components/CartographicBackdrop.jsx";
 import ChatMessages from "./components/ChatMessages.jsx";
 import { TapeTag } from "./components/CollagePrimitives.jsx";
 import LoginScreen from "./components/LoginScreen.jsx";
+import PaletteSwitcher, { usePalette } from "./components/PaletteSwitcher.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import SystemPromptDrawer from "./components/SystemPromptDrawer.jsx";
 import { Button } from "./components/ui/button.jsx";
 
 export default function App() {
+  const [palette, setPalette] = usePalette();
   const [auth, setAuth] = useState(() => getStoredAuth());
   const [accounts, setAccounts] = useState([]);
   const [accountsLoading, setAccountsLoading] = useState(true);
@@ -305,6 +307,8 @@ export default function App() {
         authLoading={authLoading}
         error={authError}
         onLogin={handleLogin}
+        palette={palette}
+        onPaletteChange={setPalette}
       />
     );
   }
@@ -329,8 +333,8 @@ export default function App() {
         />
 
         <main className="flex-1 min-w-0 flex flex-col h-full relative bg-transparent overflow-hidden gap-3">
-          {/* Floating Editorial Dispatch Topbar */}
-          <header className="paper-sheet bg-paper/95 rounded-[6px] flex items-center justify-between gap-3 px-4 sm:px-5 py-3 shrink-0">
+          {/* Floating Sketchbook Topbar */}
+          <header className="sketch-box bg-paper flex items-center justify-between gap-3 px-4 sm:px-5 py-2.5 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <Button
                 variant="secondary"
@@ -342,32 +346,39 @@ export default function App() {
                 <Menu className="w-4 h-4" />
               </Button>
 
-              <TapeTag className="shrink-0">FIG. 08 // SUPPORT DESK</TapeTag>
+              <TapeTag wash="yellow" className="shrink-0" tilt={-0.8}>
+                SupportOps
+              </TapeTag>
 
-              <h1 className="font-display font-bold text-[17px] text-ink tracking-[-0.015em] truncate m-0">
-                Security-Transparent Support Console
+              <h1 className="font-display font-bold text-[24px] text-ink truncate m-0 leading-none">
+                Support Desk Notebook
               </h1>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0">
+              <PaletteSwitcher palette={palette} onChange={setPalette} className="hidden lg:inline-flex" />
               {activeThreadId ? (
-                <span className="font-mono text-[11px] px-2 py-0.5 bg-sheet border border-ink/16 rounded-[3px] text-muted tabular-nums hidden sm:inline-block">
+                <span className="font-mono text-[12px] px-2.5 py-0.5 bg-sheet border-[1.5px] border-ink sketch-btn-radius text-ink tabular-nums hidden sm:inline-block">
                   {activeThreadId}
                 </span>
               ) : (
-                <span className="font-mono text-[11px] uppercase tracking-wider text-muted tabular-nums hidden sm:inline-block">
+                <span className="font-mono text-[12px] text-muted tabular-nums hidden sm:inline-block">
                   {auth.account.account_id}
                 </span>
               )}
             </div>
           </header>
 
+          <div className="lg:hidden flex justify-end shrink-0">
+            <PaletteSwitcher palette={palette} onChange={setPalette} />
+          </div>
+
           <SystemPromptDrawer systemPromptPreview={systemPromptPreview} />
 
-          {/* Transparent Scrollable Dispatch Feed over CartographicBackdrop */}
+          {/* Scrollable Chat Feed over Notebook Paper */}
           <div className="flex-1 overflow-y-auto px-1 sm:px-3 py-2 bg-transparent" ref={chatScrollRef}>
             {chatError && (
-              <div className="max-w-[880px] mx-auto mb-4 bg-paper border-[1.5px] border-danger text-danger px-3.5 py-2.5 rounded-[5px] text-[13px] font-medium paper-shadow-sm">
+              <div className="max-w-[880px] mx-auto mb-4 bg-[#FECDD3]/75 border-2 border-danger text-danger px-4 py-2.5 sketch-btn-radius text-[15px] font-semibold sketch-shadow-sm">
                 {chatError}
               </div>
             )}
@@ -375,15 +386,15 @@ export default function App() {
           </div>
 
           {/* Floating Paper Composer */}
-          <div className="paper-sheet bg-paper/95 rounded-[6px] px-4 sm:px-5 py-3 shrink-0">
+          <div className="sketch-box bg-paper px-4 sm:px-5 py-3 shrink-0">
             <form
-              className="max-w-[880px] mx-auto flex gap-2.5 items-end"
+              className="max-w-[880px] mx-auto flex gap-3 items-end"
               onSubmit={handleFormSubmit}
             >
               <textarea
-                className="flex-1 resize-none min-h-[44px] max-h-[140px] bg-paper border border-ink/25 rounded-[4px] text-ink placeholder:text-muted/75 px-3.5 py-2.5 text-[14px] leading-snug outline-none transition-colors focus:border-ink focus:ring-2 focus:ring-tape/50 disabled:opacity-60"
+                className="flex-1 resize-none min-h-[46px] max-h-[140px] bg-paper border-2 border-ink sketch-btn-radius text-ink placeholder:text-muted/75 px-3.5 py-2.5 text-[16px] leading-snug outline-none transition-all focus:bg-paper focus:ring-2 focus:ring-accent/35 disabled:opacity-60"
                 rows={1}
-                placeholder="Ask about policies, your account, or test a security scenario..."
+                placeholder="Ask about policies, your account, or try a security test..."
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={handleTextareaKeyDown}
@@ -394,9 +405,9 @@ export default function App() {
                   type="button"
                   variant="danger"
                   onClick={handleStopStreaming}
-                  className="h-[44px] px-4 shrink-0"
+                  className="h-[46px] px-4 shrink-0"
                 >
-                  <Square className="w-3.5 h-3.5 fill-current" />
+                  <Square className="w-4 h-4 fill-current" />
                   <span>Stop</span>
                 </Button>
               ) : (
@@ -404,10 +415,10 @@ export default function App() {
                   type="submit"
                   variant="primary"
                   disabled={!inputText.trim()}
-                  className="h-[44px] px-4 shrink-0"
+                  className="h-[46px] px-5 shrink-0"
                 >
                   <span>Send</span>
-                  <Send className="w-3.5 h-3.5" />
+                  <Send className="w-4 h-4" />
                 </Button>
               )}
             </form>

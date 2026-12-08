@@ -270,7 +270,7 @@ export default function ChatMessages({ turns, isStreaming }) {
   if (turns.length === 0) {
     return (
       <div className="max-w-[700px] mx-auto my-6 sm:my-10 flex flex-col gap-5 px-1">
-        <div className="sketch-box-alt p-6 sm:p-7 -rotate-[0.3deg]">
+        <div className="sketch-box-alt bg-paper p-6 sm:p-7 -rotate-[0.3deg]">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <TapeTag wash="yellow" tilt={-1}>
               Quick Guide
@@ -292,29 +292,29 @@ export default function ChatMessages({ turns, isStreaming }) {
           </p>
 
           <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div className="bg-[#FEF08A]/40 border-2 border-ink sketch-btn-radius p-3.5 -rotate-[0.6deg]">
+            <div className="bg-sheet border-2 border-ink sketch-btn-radius p-3.5 -rotate-[0.6deg]">
               <div className="font-display font-bold text-[19px] text-ink mb-1">
                 1. Guard &amp; PII
               </div>
-              <div className="text-[14.5px] text-ink/90 leading-snug">
+              <div className="text-[14.5px] text-muted leading-snug">
                 Catches prompt injections &amp; masks personal info before the LLM sees it.
               </div>
             </div>
 
-            <div className="bg-[#BFDBFE]/40 border-2 border-ink sketch-btn-radius p-3.5 rotate-[0.5deg]">
+            <div className="bg-sheet border-2 border-ink sketch-btn-radius p-3.5 rotate-[0.5deg]">
               <div className="font-display font-bold text-[19px] text-ink mb-1">
                 2. Smart Cache
               </div>
-              <div className="text-[14.5px] text-ink/90 leading-snug">
+              <div className="text-[14.5px] text-muted leading-snug">
                 Matches paraphrases instantly &amp; routes between Fast and Reasoning models.
               </div>
             </div>
 
-            <div className="bg-[#BBF7D0]/40 border-2 border-ink sketch-btn-radius p-3.5 -rotate-[0.4deg]">
+            <div className="bg-sheet border-2 border-ink sketch-btn-radius p-3.5 -rotate-[0.4deg]">
               <div className="font-display font-bold text-[19px] text-ink mb-1">
                 3. Tool Boundary
               </div>
-              <div className="text-[14.5px] text-ink/90 leading-snug">
+              <div className="text-[14.5px] text-muted leading-snug">
                 Locks account tools to your session &amp; redacts secrets from outputs.
               </div>
             </div>

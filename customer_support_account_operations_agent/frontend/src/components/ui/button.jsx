@@ -4,22 +4,22 @@ import { cn } from "../../lib/utils.js";
 
 const VARIANT_CLASSES = {
   primary:
-    "bg-tape text-ink border border-ink/25 paper-shadow-sm hover:bg-tape-hover active:translate-y-[0.5px]",
+    "bg-accent text-[#FAFAF5] border-2 border-ink sketch-shadow-sm hover:bg-accent-hover hover:rotate-[0.8deg] hover:scale-[1.02] active:translate-y-[1px]",
   secondary:
-    "bg-paper text-ink border border-ink/20 hover:bg-background active:translate-y-[0.5px]",
+    "bg-paper text-ink border-2 border-ink sketch-shadow-sm hover:bg-[#FEF08A]/45 hover:-rotate-[0.6deg] hover:scale-[1.01] active:translate-y-[1px]",
   ghost:
-    "bg-transparent text-ink border border-transparent hover:bg-ink/5 hover:border-ink/20",
+    "bg-transparent text-ink border-2 border-transparent hover:bg-[#FEF08A]/35 hover:border-ink/40",
   danger:
-    "bg-[#FEE2E2] text-danger border border-danger hover:bg-[#FECACA]",
+    "bg-[#FEE2E2] text-danger border-2 border-danger sketch-shadow-sm hover:bg-[#FECACA] hover:rotate-[0.6deg]",
   ink:
-    "bg-ink text-paper border border-ink hover:bg-ink/90",
+    "bg-ink text-[#FAFAF5] border-2 border-ink sketch-shadow-sm hover:bg-muted hover:rotate-[0.6deg]",
 };
 
 const SIZE_CLASSES = {
-  sm: "px-2.5 py-1 text-xs rounded-[4px]",
-  md: "px-3.5 py-2 text-[13.5px] rounded-[4px]",
-  lg: "px-4 py-2.5 text-sm rounded-[4px]",
-  icon: "p-2 rounded-[4px]",
+  sm: "px-3 py-1 text-[14px]",
+  md: "px-4 py-2 text-[15.5px]",
+  lg: "px-5 py-2.5 text-[16.5px]",
+  icon: "p-2",
 };
 
 export function Button({
@@ -33,7 +33,7 @@ export function Button({
     <BaseButton
       type={type}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 font-semibold tracking-tight transition-all duration-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+        "inline-flex items-center justify-center gap-1.5 font-semibold sketch-btn-radius transition-all duration-150 cursor-pointer disabled:opacity-75 disabled:bg-[#E7E5E4] disabled:text-muted disabled:border-ink/50 disabled:cursor-not-allowed disabled:shadow-none disabled:transform-none focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-accent",
         VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary,
         SIZE_CLASSES[size] || SIZE_CLASSES.md,
         className

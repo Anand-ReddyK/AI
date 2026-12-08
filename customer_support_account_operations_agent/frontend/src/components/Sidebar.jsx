@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowLeftRight, FilePlus2, KeyRound, MessageSquareText, X } from "lucide-react";
 import { cn } from "../lib/utils.js";
+import { MarginNote } from "./CollagePrimitives.jsx";
 import { Badge } from "./ui/badge.jsx";
 import { Button } from "./ui/button.jsx";
 
@@ -81,16 +82,16 @@ export default function Sidebar({
 
       <aside
         className={cn(
-          "w-[300px] shrink-0 paper-sheet md:rounded-[6px] border-r md:border border-ink/16 flex flex-col h-full overflow-hidden z-30 transition-transform duration-200",
+          "w-[300px] shrink-0 sketch-box bg-paper flex flex-col h-full overflow-hidden z-30 transition-transform duration-200",
           "fixed inset-y-0 left-0 md:static md:translate-x-0",
           isOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        {/* Account Dossier Card */}
-        <div className="p-4 border-b border-ink/15 bg-paper/75">
+        {/* Account Card */}
+        <div className="p-4 border-b-2 border-dashed border-ink/25 bg-sheet">
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className="font-stamp text-[10px] uppercase tracking-[0.1em] text-muted">
-              ACCOUNT DOSSIER
+            <span className="font-display font-bold text-[15px] text-muted">
+              Signed in as
             </span>
             <div className="flex items-center gap-1.5">
               <Badge variant={getTierBadgeVariant(account.tier)} stamp>
@@ -107,24 +108,24 @@ export default function Sidebar({
             </div>
           </div>
 
-          <div className="font-display font-bold text-[16px] text-ink leading-snug">
+          <div className="font-display font-bold text-[24px] text-ink leading-tight">
             {account.name}
           </div>
-          <div className="font-mono text-[11.5px] text-muted mt-0.5">
+          <div className="font-mono text-[12px] text-muted mt-0.5">
             {account.account_id}
           </div>
 
-          <div className="mt-2.5 pt-2 border-t border-ink/12 flex items-center justify-between text-[12px] font-mono text-ink tabular-nums">
+          <div className="mt-3 pt-2.5 border-t-2 border-dashed border-ink/20 flex items-center justify-between text-[12.5px] font-mono text-ink tabular-nums">
             <span className="font-semibold">${Number(account.balance_usd).toFixed(2)}</span>
             <span className="inline-flex items-center gap-1 text-muted">
-              <KeyRound className="w-3 h-3" />
+              <KeyRound className="w-3.5 h-3.5" />
               {account.masked_api_key}
             </span>
           </div>
         </div>
 
         {/* Primary Actions */}
-        <div className="px-4 py-3 flex items-center gap-2 border-b border-ink/15 bg-sheet">
+        <div className="px-4 py-3 flex items-center gap-2.5 border-b-2 border-dashed border-ink/20 bg-paper">
           <Button
             variant="primary"
             size="sm"
@@ -135,8 +136,8 @@ export default function Sidebar({
             }}
             disabled={isStreaming}
           >
-            <FilePlus2 className="w-3.5 h-3.5" />
-            <span>New Dispatch</span>
+            <FilePlus2 className="w-4 h-4" />
+            <span>New Chat</span>
           </Button>
 
           <Button
@@ -144,20 +145,23 @@ export default function Sidebar({
             size="sm"
             className="py-2"
             onClick={onLogout}
-            title="Logout / Switch Account"
+            title="Switch Account"
           >
-            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <ArrowLeftRight className="w-4 h-4" />
             <span>Switch</span>
           </Button>
         </div>
 
-        {/* Scrollable Scenarios & Past Dispatches */}
-        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-6">
+        {/* Scrollable Scenarios & Past Chats */}
+        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
           <section>
-            <div className="font-stamp text-[10.5px] uppercase tracking-[0.1em] text-muted mb-2">
-              Demo Scenarios
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <span className="font-display font-bold text-[19px] text-ink">
+                Try a scenario
+              </span>
+              <MarginNote tilt={1}>★ click!</MarginNote>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {scenarios.map((s) => (
                 <button
                   key={s.label}
@@ -168,7 +172,7 @@ export default function Sidebar({
                     onSelectScenario(s.prompt);
                     onCloseMobile();
                   }}
-                  className="bg-paper border border-ink/20 text-ink rounded-[3px] px-2.5 py-1 text-[11.5px] font-medium text-left transition-colors hover:bg-tape hover:border-ink/40 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="bg-paper border-[1.5px] border-ink text-ink sketch-btn-radius px-3 py-1 text-[14px] font-medium text-left transition-all hover:bg-[#FEF08A]/55 hover:-rotate-[0.8deg] hover-wobble sketch-shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {s.label}
                 </button>
@@ -177,19 +181,21 @@ export default function Sidebar({
           </section>
 
           <section>
-            <div className="flex items-center justify-between mb-2">
-              <span className="font-stamp text-[10.5px] uppercase tracking-[0.1em] text-muted">
-                Past Dispatches
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="font-display font-bold text-[19px] text-ink">
+                Past chats
               </span>
-              <span className="font-mono text-[10.5px] text-muted tabular-nums">{threads.length}</span>
+              <span className="font-mono text-[11.5px] text-muted tabular-nums">
+                {threads.length}
+              </span>
             </div>
 
             {threads.length === 0 ? (
-              <div className="text-[12.5px] text-muted italic py-1">
-                No dispatches recorded yet.
+              <div className="text-[14.5px] text-muted italic py-1">
+                Nothing here yet — start a chat!
               </div>
             ) : (
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 {threads.map((t) => {
                   const isActive = t.thread_id === activeThreadId;
                   return (
@@ -201,19 +207,19 @@ export default function Sidebar({
                         onCloseMobile();
                       }}
                       className={cn(
-                        "w-full text-left rounded-[4px] px-2.5 py-2 border transition-colors flex flex-col gap-1",
+                        "w-full text-left sketch-btn-radius px-3 py-2 border-[1.5px] transition-all flex flex-col gap-1",
                         isActive
-                          ? "bg-tape/25 border-ink/30 text-ink paper-shadow-sm"
-                          : "bg-transparent border-transparent text-ink/85 hover:bg-paper hover:border-ink/20"
+                          ? "bg-[#FEF08A]/55 border-ink text-ink sketch-shadow-sm -rotate-[0.3deg]"
+                          : "bg-paper/70 border-ink/25 text-ink hover:bg-[#BFDBFE]/30 hover:border-ink"
                       )}
                     >
-                      <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
                         <MessageSquareText className="w-3.5 h-3.5 shrink-0 text-muted" />
-                        <span className="text-[12.5px] font-medium truncate">
-                          {t.title || "Untitled Dispatch"}
+                        <span className="text-[14.5px] font-medium truncate">
+                          {t.title || "Untitled chat"}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] font-mono text-muted pl-5 tabular-nums">
+                      <div className="flex items-center justify-between text-[11.5px] font-mono text-muted pl-5 tabular-nums">
                         <span>
                           {t.turn_count} {t.turn_count === 1 ? "turn" : "turns"}
                         </span>
